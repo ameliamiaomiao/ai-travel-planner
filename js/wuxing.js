@@ -1,6 +1,6 @@
-/* Five elements as a light game inside a trip. Wellness stays the plan;
-   this layer only adds check-ins, an optional morning card, one nudge,
-   a same-element swap, and a recap. */
+/* Five elements as a light layer inside a trip. Wellness stays the plan;
+   this layer only adds check-ins, an optional morning card, a same-element
+   swap, and a recap. */
 (function(root){
 'use strict';
 const ORDER=['water','fire','wood','wind','earth'];
@@ -16,18 +16,24 @@ function tripId(){
   const s=appState();
   return (s&&(s.tripId||(s.plan&&s.plan.id)))||'';
 }
-function blank(){return {intro:false,challenger:false,checks:{},challenges:{},badges:{},nudges:{},seedVersion:0};}
+function blank(){return {intro:false,challenger:false,checks:{},challenges:{},badges:{},seedVersion:0};}
+function tidy(data){
+  const next=Object.assign(blank(), data||{});
+  delete next.nudges;
+  return next;
+}
 function load(){
   const id=tripId(); if(!id)return blank();
   const all=readAll();
   const saved=all[id]||blank();
   const s=appState();
   const trip=s&&root.__gonow.currentTrip&&root.__gonow.currentTrip();
-  if(trip&&trip.wuxing&&trip.wuxing.updatedAt>(saved.updatedAt||0))return Object.assign(blank(),trip.wuxing);
-  return Object.assign(blank(),saved);
+  if(trip&&trip.wuxing&&trip.wuxing.updatedAt>(saved.updatedAt||0))return tidy(trip.wuxing);
+  return tidy(saved);
 }
 function save(data){
   const id=tripId(); if(!id)return data;
+  delete data.nudges;
   data.updatedAt=Date.now();
   const all=readAll(); all[id]=data;
   try{localStorage.setItem(KEY,JSON.stringify(all));}catch(e){}
@@ -63,7 +69,6 @@ function sunsetMinute(){
   if(m&&root.DayBuilder&&root.DayBuilder.parseClock)return root.DayBuilder.parseClock(m[1]+' '+m[2]);
   return 17*60+48;
 }
-function clockOf(n){return root.DayBuilder&&root.DayBuilder.clock?root.DayBuilder.clock(n):'';}
 function feasibleStop(it, day){
   if(!day||it.start==null)return true;
   const flight=dayItems(day).find(x=>x.kind==='flight'||x.flight);
@@ -236,93 +241,6 @@ function alternatives(element, item, date){
     return fitsPick(pick, a);
   }).slice(0,4);
 }
-function missingElement(day){
-  const have=plannedElements(day);
-  if(have.length>=5||have.length===0)return '';
-  const missing=ORDER.filter(id=>!have.includes(id));
-  if(have.length===1)return missing[0];
-  return missing.includes('earth')?'earth':missing[0];
-}
-function arrivalCursor(day, items){
-  let cursor=8*60;
-  const flight=items.find(it=>it.kind==='flight'||it.flight);
-  if(flight)cursor=Math.max(cursor,(flight.start||0)+(flight.duration||0));
-  const a=answers();
-  const arrivalDay=day&&day.date&&(day.date===(a.start||(plan()&&plan().start)));
-  if(arrivalDay&&!flight&&a.arrivalTime&&root.DayBuilder&&root.DayBuilder.parseClock){
-    const at=root.DayBuilder.parseClock(a.arrivalTime);
-    if(at!=null)cursor=Math.max(cursor, at);
-  }
-  const checkin=items.find(it=>/check[- ]?in/i.test(it.title||'')||(arrivalDay&&it.kind==='stay'));
-  if(arrivalDay&&checkin)cursor=Math.max(cursor, checkin.start||cursor);
-  return {cursor:cursor, checkin:checkin};
-}
-function freeWindows(day){
-  const items=dayItems(day).filter(it=>it.start!=null).sort((a,b)=>a.start-b.start);
-  const windows=[];
-  const gate=arrivalCursor(day, items);
-  let cursor=gate.cursor;
-  items.forEach(it=>{
-    const end=(it.start||0)+(it.duration||0);
-    const transit=it===gate.checkin;
-    if(!transit&&it.start-cursor>=30)windows.push([cursor, it.start]);
-    cursor=Math.max(cursor, end);
-  });
-  if(22*60-cursor>=30)windows.push([cursor, 22*60]);
-  return windows;
-}
-function placeIn(windows, length, earliest, latest){
-  const win=windows.find(([a,b])=>b-a>=length+10&&a>=earliest&&a+length<=latest);
-  return win?win[0]:null;
-}
-function atHotel(day, start){
-  const stay=dayItems(day).find(it=>it.kind==='stay'||/check[- ]?in|hotel/i.test(it.title||''));
-  if(!stay||stay.start==null)return false;
-  return start>=(stay.start||0)+(stay.duration||0);
-}
-function suggestionFor(element, day){
-  if(!day)return null;
-  const windows=freeWindows(day);
-  if(!windows.length)return null;
-  const set=sunsetMinute();
-  const skip=/dive|scuba|parasail|summit|jurassic|utv|cliff|snorkel|hike|crater|turtle|north shore|sunset|sunrise/i;
-  const gentleName=/beach|walk|garden|cafe|pool|park|tea|picnic/i;
-  const match=catalog().find(pick=>{
-    const name=pick.name||'';
-    if(skip.test(name)||!gentleName.test(name)||(pick.duration||60)>40)return false;
-    const length=Math.min(pick.duration||30, 30);
-    const daylight=/beach|ocean|pool/i.test(name);
-    const latest=daylight?Math.min((pick.hours&&pick.hours.close)||set, set-15):(pick.hours&&pick.hours.close)||21*60+30;
-    const start=placeIn(windows, length, 8*60, latest);
-    if(start==null)return false;
-    const hrs=pick.hours||{};
-    if(hrs.open!=null&&(start<Number(hrs.open)||start+length>Number(hrs.close)))return false;
-    const shaped={title:name,kind:pick.meals?'meal':'activity',category:pick.category,tags:pick.tags,effort:pick.effort};
-    if(!ofItem(shaped).includes(element)||!fitsPick(pick, answers()))return false;
-    pick._start=start;pick._length=length;
-    return true;
-  });
-  if(match)return {title:match.name,place:match.area||'Nearby',duration:match._length,kind:match.meals?'meal':'activity',start:match._start};
-  if(element==='water'){
-    const start=placeIn(windows, 20, set, 22*60);
-    if(start!=null&&atHotel(day, start))return {title:'A few quiet minutes by the hotel pool',place:'Your hotel',duration:20,kind:'activity',start:start};
-    return null;
-  }
-  const indoor={
-    fire:{title:'A short walk near the hotel',place:'Your hotel',duration:15,kind:'activity'},
-    wood:{title:'An easy loop near the hotel',place:'Your hotel',duration:20,kind:'activity'},
-    wind:{title:'Five quiet minutes outside',place:'Your hotel',duration:10,kind:'activity'},
-    earth:{title:'A seated snack',place:'Your hotel',duration:20,kind:'meal'}
-  };
-  const idea=indoor[element];
-  if(!idea)return null;
-  const start=placeIn(windows, idea.duration, 8*60, 21*60+30);
-  if(start==null||!atHotel(day, start))return null;
-  return Object.assign(idea,{start:start});
-}
-function catSVG(){
-  return '<svg class="jindou" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true"><ellipse cx="32" cy="40" rx="18" ry="14" fill="#6B4226"/><circle cx="32" cy="28" r="16" fill="#7A4A2A"/><circle cx="22" cy="18" r="5" fill="#7A4A2A"/><circle cx="42" cy="18" r="5" fill="#7A4A2A"/><circle cx="22" cy="18" r="2.4" fill="#F3D2B5"/><circle cx="42" cy="18" r="2.4" fill="#F3D2B5"/><ellipse cx="32" cy="46" rx="10" ry="8" fill="#F3D2B5"/><circle cx="26" cy="28" r="2.2" fill="#2A211C"/><circle cx="38" cy="28" r="2.2" fill="#2A211C"/><path d="M29 33h6l-3 2z" fill="#C4896A"/><path d="M18 36c-4 2-4 8 0 8M46 36c4 2 4 8 0 8" fill="none" stroke="#6B4226" stroke-width="2"/></svg>';
-}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 function paintDay(card, data){
@@ -365,13 +283,6 @@ function paintDay(card, data){
     head.insertAdjacentHTML('beforeend','<section class="element-challenge" data-wuxing="1" data-testid="element-challenge" data-date="'+esc(date)+'">'+(flipped
       ?'<p class="element-kicker">Today is '+(NAMES[cardState.element||element]==='Earth'?'an':'a')+' '+NAMES[cardState.element||element]+' day</p><p>'+esc(cardState.text||challengeText(element,items,day))+'</p><button type="button" class="outline" data-testid="element-challenge-done" data-date="'+esc(date)+'" aria-pressed="'+(cardState.done?'true':'false')+'">'+(cardState.done?'Challenge done':'I did this')+'</button>'
       :'<button type="button" class="element-flip" data-testid="element-flip" data-date="'+esc(date)+'">Flip today’s element</button>')+'</section>');
-  }
-  const miss=missingElement(day);
-  if(miss&&data.nudges[date]!=='dismissed'&&lit.length<5){
-    const idea=suggestionFor(miss, day);
-    if(!idea)return;
-    head.insertAdjacentHTML('beforeend','<aside class="balance-buddy" data-wuxing="1" data-testid="balance-buddy"><div class="jindou-wrap">'+catSVG()+'</div><div><p><strong>Jindou</strong> · 金豆</p><p>This day leans away from '+NAMES[miss].toLowerCase()+'. '+esc(idea.title)+' would balance it.</p><div class="row"><button type="button" class="outline" data-testid="buddy-add" data-date="'+esc(date)+'" data-title="'+esc(idea.title)+'" data-place="'+esc(idea.place)+'" data-duration="'+idea.duration+'" data-kind="'+esc(idea.kind)+'" data-time="'+esc(clockOf(idea.start))+'">Add it</button><button type="button" data-testid="buddy-dismiss" data-date="'+esc(date)+'">Not now</button></div></div></aside>');
-    if(data.nudges[date]!=='shown'){data.nudges[date]='shown';save(data);}
   }
 }
 function barHTML(data){
@@ -451,14 +362,6 @@ function onClick(e){
     if(day&&checkedElements(day,data).length>=5)justEarned=day.date;
     save(data);refresh();return;
   }
-  if(id==='buddy-dismiss'){const data=load();data.nudges[t.dataset.date]='dismissed';save(data);refresh();return;}
-  if(id==='buddy-add'){
-    const date=t.dataset.date;
-    const result=root.DayBuilder&&root.DayBuilder.addToDay?root.DayBuilder.addToDay(date,{title:t.dataset.title,place:t.dataset.place,duration:Number(t.dataset.duration)||30,time:t.dataset.time||'',kind:t.dataset.kind||'activity'}):{ok:false};
-    const data=load(); data.nudges[date]='dismissed'; save(data);
-    toast(result&&result.ok?'Added '+t.dataset.title+'. This does not book it.':(result&&result.reason)||'Couldn’t add that stop.');
-    refresh();return;
-  }
   if(id==='element-swap'){
     e.stopPropagation();
     const row=t.closest('[data-db-id]'); if(!row)return;
@@ -497,7 +400,7 @@ function boot(){
   document.addEventListener('click',onClick);
 }
 boot();
-const api={refresh,load,save,challengeText,travelerTitle,summaryLine,badgeLabel,mixProfile,elementOf,checkedElements,alternatives,suggestionFor,ORDER,NAMES};
+const api={refresh,load,save,challengeText,travelerTitle,summaryLine,badgeLabel,mixProfile,elementOf,checkedElements,alternatives,ORDER,NAMES};
 root.GoNowWuXing=api;
 if(typeof module!=='undefined')module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

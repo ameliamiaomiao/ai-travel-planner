@@ -31,8 +31,6 @@ assert(breakfast.every(name=>/leonard|kalapawai|island vintage|musubi/i.test(nam
 const activity=W.alternatives('wood',{title:'Diamond Head hike',kind:'activity',start:10*60,duration:60},'2026-11-26').map(p=>p.name);
 assert(activity.length>=1,'activity swaps exist');
 assert(!activity.some(name=>/la mer|breakfast|dinner|cafe|market/i.test(name)), activity.join(', '));
-const arrival={date:'2026-11-25',items:[{title:'Arrival',kind:'flight',start:17*60+30,duration:0},{title:'Check in at The Kahala Hotel & Resort',kind:'stay',start:18*60+45,duration:60},{title:'Dinner at the Kahala',kind:'meal',start:19*60+50,duration:60}]};
-const nudge=W.suggestionFor('water', arrival);
-assert(nudge&&/hotel pool/i.test(nudge.title)&&!/sunset/i.test(nudge.title), JSON.stringify(nudge));
-assert(nudge.start>=20*60,'pool time is after dinner, not at sunset');
+assert(!W.suggestionFor);
+assert(!/balance-buddy|buddy-add|buddy-dismiss/.test(fs.readFileSync('js/wuxing.js','utf8')+fs.readFileSync('css/styles.css','utf8')));
 console.log('PASS community tags, balanced recap, friendly badges, and feasible swaps', breakfast.join(' | '));

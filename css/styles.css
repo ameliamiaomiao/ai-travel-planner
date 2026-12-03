@@ -2275,15 +2275,12 @@ html.reduce-motion button:active{transform:none!important}
 .wuxing-bar{margin:8px 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .wuxing-intro,.wuxing-badges,.element-kicker{margin:0;font-size:13px;line-height:1.4;color:var(--ink-2)}
 .wuxing-badges{display:block;margin-top:8px}
-.wuxing-tools,.element-challenge .row,.balance-buddy .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.wuxing-tools,.element-challenge .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .wuxing-toggle{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}
-.element-challenge,.balance-buddy{margin:8px 0;padding:10px 12px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
+.element-challenge{margin:8px 0;padding:10px 12px;border-radius:14px;background:var(--soft);border:1px solid var(--line)}
 .element-flip{min-height:44px}
 .db-root .element-checkin{flex:0 0 auto;min-height:32px;min-width:0;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:12px;white-space:nowrap}
 .element-checkin.is-on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
-.balance-buddy{display:flex;gap:10px;align-items:flex-start}
-.balance-buddy p{margin:0 0 4px;font-size:13px;line-height:1.35}
-.jindou{display:block;flex:none}
 .wuxing-recap,.wuxing-swap{width:min(420px,calc(100vw - 24px));border:0;border-radius:18px;padding:18px;background:var(--surface);color:var(--ink)}
 .wuxing-recap h2,.wuxing-swap h2{font-family:var(--font-display);font-weight:500;margin:0 0 8px}
 .wuxing-swap button,.wuxing-recap button{display:block;width:100%;margin-top:8px;text-align:left}
