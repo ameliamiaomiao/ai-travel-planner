@@ -2761,8 +2761,21 @@
             content._gonowLock=true;
             content.style.height=best.height+'px';
             if(Math.abs(content.scrollTop-best.start)>1)content.scrollTop=best.start;
-            popup._gonowShrink=(popup._gonowAvail||best.height)-best.height;
-            nudgePopup(popup);
+            var el=popup.getElement();
+            if(el&&popup._gonowOpenHeight){
+                var extra=best.height-popup._gonowOpenHeight;
+                var dx=popup._gonowDx||0, dy=(popup._gonowDy||0)+extra;
+                var base=popup._gonowBaseTransform||'';
+                el.style.transform=base+((dx||dy)?' translate('+dx+'px,'+dy+'px)':'');
+                var mapRect=leafletMap.getContainer().getBoundingClientRect();
+                var tip=el.querySelector('.leaflet-popup-tip');
+                var tr=tip&&tip.getBoundingClientRect();
+                var pad=4;
+                if(tr&&tr.bottom>mapRect.bottom-pad){
+                    dy-=tr.bottom-(mapRect.bottom-pad);
+                    el.style.transform=base+' translate('+dx+'px,'+dy+'px)';
+                }
+            }
             content._gonowLock=false;
         }
         function fitPopupStops(popup){
@@ -2790,6 +2803,7 @@
             content.style.overflowY='auto';
             content.style.overflowX='hidden';
             popup._gonowAvail=available;
+            popup._gonowOpenHeight=pages[0].height;
             popup._gonowShrink=available-pages[0].height;
             content._gonowPages=pages;
             if(!content._gonowSnap){
@@ -2829,6 +2843,9 @@
                 }
             }
             el.style.transform=base+((dx||dy)?' translate('+dx+'px,'+dy+'px)':'');
+            popup._gonowBaseTransform=base;
+            popup._gonowDx=dx;
+            popup._gonowDy=dy;
         }
         // Pins that overlap at the zoom on screen share one marker. Zooming in splits them again.
         function screenClusters(stops, zoom){
