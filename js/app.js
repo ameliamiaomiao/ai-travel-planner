@@ -577,7 +577,7 @@
         view.querySelectorAll('[data-testid=view-finished]').forEach(function(b){b.onclick=function(){var t=trips.find(function(t){return t.id===b.dataset.trip;});newTripFlow=false;openSaved(t.id,t.snapshot?'finished':'draft');};});
         view.querySelectorAll('[data-testid=card-trip-prep]').forEach(function(b){b.onclick=function(){newTripFlow=false;openSaved(b.dataset.trip,'prep');};});
         view.querySelectorAll('[data-testid=edit-draft],[data-testid=card-continue]').forEach(function(b){b.onclick=function(){newTripFlow=false;openSaved(b.dataset.trip,'draft');};});
-        view.querySelectorAll('[data-testid=delete-trip]').forEach(function(b){b.onclick=function(){var t=trips.find(function(t){return t.id===b.dataset.trip;}),dialog=document.createElement('dialog');dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-labelledby','delete-trip-title');dialog.innerHTML='<h2 id="delete-trip-title">Delete your '+esc(t.destination||t.title||'')+' trip?</h2><p>This removes it from this device.</p><button data-cancel>Cancel</button><button data-delete>Delete</button>';document.body.append(dialog);function close(){dialog.close();dialog.remove();if(b.isConnected)b.focus();}dialog.querySelector('[data-cancel]').onclick=close;dialog.oncancel=function(e){e.preventDefault();close();};dialog.querySelector('[data-delete]').onclick=function(){if(window.goNowAccount&&window.goNowAccount.stopSharing)window.goNowAccount.stopSharing(t.id).catch(function(){});if(window.goNowAccount&&window.goNowAccount.remove)window.goNowAccount.remove(t.id);var remaining=readTrips().filter(function(x){return x.id!==t.id;});writeTrips(remaining);var records=read('gonow.prep.v1',{});delete records[t.id];write('gonow.prep.v1',records);if(!remaining.some(function(x){return x.planId===t.planId;})&&t.planId){['daybuilder:','edits:','packing:','packing-meta:'].forEach(function(key){erase(KEY+key+t.planId);});}if(state.tripId===t.id){state.tripId=null;state.plan=null;state.answers=Object.assign({},defaults);erase(KEY+'activeTrip');}erase(KEY+'answers');erase(KEY+'lastTrip');close();home();var target=view.querySelector('h1');if(target){target.tabIndex=-1;target.focus();}};dialog.showModal();dialog.querySelector('[data-cancel]').focus();};});
+        view.querySelectorAll('[data-testid=delete-trip]').forEach(function(b){b.onclick=function(){var t=trips.find(function(t){return t.id===b.dataset.trip;}),dialog=document.createElement('dialog');dialog.setAttribute('role','alertdialog');dialog.setAttribute('aria-labelledby','delete-trip-title');dialog.innerHTML='<h2 id="delete-trip-title">Delete your '+esc(t.destination||t.title||'')+' trip?</h2><p>'+(function(){var acct=window.goNowAccount,g=acct&&acct.groupFor&&acct.groupFor(t.id);return g&&acct.user&&g.ownerId===acct.user.uid?'This removes it from this device and ends sharing for everyone in the group.':'This removes it from this device.';})()+'</p><button data-cancel>Cancel</button><button data-delete>Delete</button>';document.body.append(dialog);function close(){dialog.close();dialog.remove();if(b.isConnected)b.focus();}dialog.querySelector('[data-cancel]').onclick=close;dialog.oncancel=function(e){e.preventDefault();close();};dialog.querySelector('[data-delete]').onclick=function(){if(window.goNowAccount&&window.goNowAccount.stopSharing)window.goNowAccount.stopSharing(t.id).catch(function(){});if(window.goNowAccount&&window.goNowAccount.remove)window.goNowAccount.remove(t.id);var remaining=readTrips().filter(function(x){return x.id!==t.id;});writeTrips(remaining);var records=read('gonow.prep.v1',{});delete records[t.id];write('gonow.prep.v1',records);if(!remaining.some(function(x){return x.planId===t.planId;})&&t.planId){['daybuilder:','edits:','packing:','packing-meta:'].forEach(function(key){erase(KEY+key+t.planId);});}if(state.tripId===t.id){state.tripId=null;state.plan=null;state.answers=Object.assign({},defaults);erase(KEY+'activeTrip');}erase(KEY+'answers');erase(KEY+'lastTrip');close();home();var target=view.querySelector('h1');if(target){target.tabIndex=-1;target.focus();}};dialog.showModal();dialog.querySelector('[data-cancel]').focus();};});
     }
     function home(){
         archiveTrip();
@@ -1353,7 +1353,10 @@
         var trips=readTrips(),trip=trips.find(function(t){return t.id===state.tripId;});
         if(trip&&!state.shared){trip.confirmed=false;trip.snapshot=null;writeTrips(trips);}
         result.days.forEach(function(d){var template=p.days.find(function(t){return t.date===d.date;});if(template&&template.car)d.car=template.car;});
-        p.destinationId=Engine.matchDestination(state.answers.destination).id;if(pickCatalog().generic)p.destinationId=GoNowPlaceSource.slug(state.answers.destination);p.id=p.destinationId+'-picks-'+p.start;p.days=result.days;p.unfit=result.unfit;p.bookingIssues=result.bookingIssues;p.curatedMismatch=false;p.banner='';
+        p.destinationId=Engine.matchDestination(state.answers.destination).id;if(pickCatalog().generic)p.destinationId=GoNowPlaceSource.slug(state.answers.destination);
+        var pickBase=p.destinationId+'-picks-'+p.start,ownId=trip&&trip.planId&&String(trip.planId).indexOf(pickBase)===0?trip.planId:'';
+        var pickTaken=readTrips().some(function(t){return t.id!==state.tripId&&(t.planId===pickBase||(t.plan&&t.plan.id===pickBase));});
+        p.id=ownId||(pickTaken?pickBase+'-'+Date.now().toString(36):pickBase);p.days=result.days;p.unfit=result.unfit;p.bookingIssues=result.bookingIssues;p.curatedMismatch=false;p.banner='';
         p.start=result.days[0].date;p.end=result.days[result.days.length-1].date;p.flightTime=result.flightTime;
         p.meta=Engine.planMeta(p.start,p.end,p.days.length,state.answers);
         result.days.forEach(function(d){d.items.forEach(function(i){if(i.photo)ITEM_PHOTOS[i.id]=i.photo;});});
@@ -1407,7 +1410,7 @@
             +'<div class="ai-head"><span class="ai-badge" aria-hidden="true">'+v2i('sparkle',22)+'</span><h3>Change your plan</h3><span class="ai-tag">AI</span></div>'
             +'<div class="ai-pill"><label class="ai-ask"><span class="sr-only">Your change</span><input type="text" data-testid="ai-edit-input" autocomplete="off" maxlength="300" placeholder="Ask AI to change your plan…" enterkeyhint="send"></label>'
             +'<button type="button" class="ai-send" data-testid="ai-apply" aria-label="Apply change">'+v2i('arrow',20)+'</button></div>'
-            +'<div class="ai-foot">'+(picks?btn(v2i('sparkle',16)+'Re-plan my picks','ai-replan','outline','type="button"'):'')+'</div>'
+            +'<div class="ai-foot"></div>'
             +'<p class="ai-status" data-testid="ai-status" role="status" aria-live="polite">'+esc(line)+'</p></section>';
     }
     // Phone: a floating AI button appears once the bar scrolls out of view; it brings the bar back and focuses the field.
@@ -1464,11 +1467,6 @@
         setupVoice('ai-edit-input','ai-',{replace:true,onFinal:run,icon:v2i('mic',20),place:function(b,row){b.classList.add('ai-mic');pill.insertBefore(b,pill.querySelector('.ai-send'));if(row){row.classList.add('ai-voice-row');foot.appendChild(row);}}});
         if(bar.classList.contains('ai-intro')){try{localStorage.setItem(KEY+'ai-intro','1');}catch(e){}}
         aiFab(bar,input);
-        on('ai-replan',function(){
-            var st=GoNowAI.status();if(st.state!=='ready'){status.textContent=st.line;return;}
-            var prevPlan=cloneData(state.plan),key='gonow:daybuilder:'+prevPlan.id,prevBuilder=localStorage.getItem(key);
-            checkoutPicks({ai:true,undo:function(){if(prevBuilder===null)localStorage.removeItem(key);else localStorage.setItem(key,prevBuilder);showPlan(prevPlan,true);}});
-        });
     }
     // ---------- Free daily weather (Open-Meteo, no key) ----------
     var weatherDays={},weatherFor='';
@@ -2849,13 +2847,13 @@
         acceptGroup:function(group){applyingGroup=true;try{window.__gonow.acceptGroupNow(group);}finally{applyingGroup=false;}},
         acceptGroupNow:function(group){
             var acct=window.goNowAccount,tid=group&&group.trip&&group.trip.id;if(!tid)return;
-            if((read('gonow:tombstones',{})||{})[tid])return;
             var stable=(window.GoNowCloud&&window.GoNowCloud.stable)||JSON.stringify,seen=groupSeen[group.id],first=!seen,version=stable(group.trip),changed=!seen||seen!==version;groupSeen[group.id]=version;
+            if(group.justJoined){var tombs=read('gonow:tombstones',{})||{};if(tombs[tid]){delete tombs[tid];write('gonow:tombstones',tombs);}}
+            if((read('gonow:tombstones',{})||{})[tid])return;
             var owner=!!(acct&&(acct.user?group.ownerId===acct.user.uid:acct.owner&&acct.owner())),list=readTrips(),mine=list.find(function(t){return t.id===tid;});
             // The owner's device holds the real trip: never import the shared copy over it (it may be stale); a newer
             // local copy is pushed back instead. Members adopt only the shared part and keep their own answers and notes.
-            if(owner&&mine){if(typeof acct.write==='function'&&stable(GC().shareable(mine))!==version)acct.write(readTrips());}
-            else if(changed||!mine){var shared=cloneData(group.trip);shared.builder=GC().dropDead(shared.builder,shared.tombstones);
+            if(!(owner&&mine)&&(changed||!mine)){var shared=cloneData(group.trip);shared.builder=GC().dropDead(shared.builder,shared.tombstones);
                 var merged=Object.assign({},mine||{answers:{destination:shared.destination||'',start:shared.start||'',end:shared.end||''},updatedAt:Date.now()},shared);
                 if(mine&&mine.answers)merged.answers=mine.answers;
                 list=list.filter(function(t){return t.id!==tid;});list.unshift(merged);localStorage.setItem(TRIPS,JSON.stringify(list));
@@ -2864,30 +2862,36 @@
                 if(shared.builder&&shared.planId&&(state.tripId===tid||read(KEY+'activeTrip',null)!==tid))write('gonow:daybuilder:'+shared.planId,shared.builder);}
             // Only a fresh join opens the group trip; other groups update quietly in the background.
             if(first&&!owner&&state.tripId!==tid&&(group.justJoined||!state.tripId))openSaved(tid,'plan');
+            var folded=0;
+            Object.keys(group.planContent||{}).forEach(function(id){if(window.__gonow.applyGroupChange({itemId:id,change:group.planContent[id],gid:group.id,owner:owner,tripId:tid}))folded++;});
+            if(owner&&mine&&typeof acct.write==='function'){var fresh=readTrips().find(function(t){return t.id===tid;});if(fresh&&stable(GC().shareable(fresh))!==version)acct.write(readTrips());}
+            if(folded&&state.screen==='home')toast('A group change is saved in '+(mine&&(mine.destination||mine.title)||'your trip'));
             if(state.tripId!==tid)return;
             if(!first&&changed&&!(owner&&mine)&&state.screen==='plan')go('plan');
             if(!owner&&state.plan){
                 var raw=window.DayBuilder.importForPlan(window.DayBuilder.exportState(),state.plan),lockChanged=false;
-                if(raw&&raw.days)Object.values(raw.days).forEach(function(d){d.items.forEach(function(i){if(Object.prototype.hasOwnProperty.call(group.locks||{},i.id)&&i.locked!==group.locks[i.id]){i.locked=group.locks[i.id];i.userLocked=i.locked;lockChanged=true;}});});
+                if(raw&&raw.days)Object.values(raw.days).forEach(function(d){(d.items||[]).forEach(function(i){if(Object.prototype.hasOwnProperty.call(group.locks||{},i.id)&&i.locked!==group.locks[i.id]){i.locked=group.locks[i.id];i.userLocked=i.locked;lockChanged=true;}});});
                 if(lockChanged){write('gonow:daybuilder:'+state.plan.id,raw);if(state.screen==='plan')go('plan');}
             }
-            Object.keys(group.planContent||{}).forEach(function(id){window.__gonow.applyGroupChange({itemId:id,change:group.planContent[id],gid:group.id,owner:owner});});
         },
         // Each change applies exactly once per device: by its change id (cid), or for old cid-less changes by content.
         applyGroupChange:function(s){
-            if(!state.plan||!s||!s.change)return;var gid=s.gid||(window.goNowAccount&&window.goNowAccount.group&&window.goNowAccount.group.id)||'';
+            if(!s||!s.change)return false;var gid=s.gid||(window.goNowAccount&&window.goNowAccount.group&&window.goNowAccount.group.id)||'';
             var cid=s.change.cid,applied=read('gonow:applied:'+gid,[])||[];
-            var signature=JSON.stringify(s.change);if(cid?applied.indexOf(cid)>=0:appliedGroupChanges[s.itemId]===signature)return;
-            // Share exports are compact d/i records; edits and local storage use days/items.
-            var raw=window.DayBuilder.importForPlan(window.DayBuilder.exportState(),state.plan);
-            state.plan.days.forEach(function(d){if(!raw.days[d.date])raw.days[d.date]=window.DayBuilder.buildSuggested(d.date);});
+            var signature=JSON.stringify(s.change);if(cid?applied.indexOf(cid)>=0:appliedGroupChanges[s.itemId]===signature)return false;
+            var tripId=s.tripId||state.tripId,trips=readTrips(),trip=trips.find(function(t){return t.id===tripId;});
+            var live=!!(tripId&&state.tripId===tripId&&state.plan&&window.DayBuilder),raw=null,planId=live?state.plan.id:(trip&&(trip.planId||trip.plan&&trip.plan.id));
+            if(live){raw=window.DayBuilder.importForPlan(window.DayBuilder.exportState(),state.plan);state.plan.days.forEach(function(d){if(!raw.days[d.date])raw.days[d.date]=window.DayBuilder.buildSuggested(d.date);});}
+            else if(trip&&trip.builder&&trip.builder.days)raw=cloneData(trip.builder);
+            else if(trip&&planId){var stored=read('gonow:daybuilder:'+planId,null);if(stored&&stored.days)raw=stored;else if(stored&&window.DayBuilder&&trip.plan)raw=window.DayBuilder.importForPlan(stored,trip.plan);}
+            if(!raw||!raw.days)return false;
             var change=s.change,changed=false;
             if(change.action==='order'&&raw.days[change.date]){var day=raw.days[change.date],ids=String(change.ids||'').split(',').filter(Boolean),trayIds=String(change.tray||'').split(',').filter(Boolean),before=JSON.stringify([day.items.map(function(i){return i.id;}),(day.unscheduled||[]).map(function(i){return i.id;})]);
                 // An item named in this day's order is taken from wherever it is now (another day, or the tray).
                 var take=function(id){var found=null;Object.values(raw.days).forEach(function(d){if(found)return;var k=d.items.findIndex(function(i){return i.id===id;});if(k>=0){found=d.items.splice(k,1)[0];if(d!==day)releaseTimes(d);return;}var u=(d.unscheduled||[]).findIndex(function(i){return i.id===id;});if(u>=0)found=d.unscheduled.splice(u,1)[0];});return found;};
                 var ordered=ids.map(take).filter(Boolean),tray=trayIds.map(take).filter(Boolean);day.items=ordered.concat(day.items);day.unscheduled=(day.unscheduled||[]).concat(tray);
                 if(JSON.stringify([day.items.map(function(i){return i.id;}),day.unscheduled.map(function(i){return i.id;})])!==before){day.chronological=false;releaseTimes(day);changed=true;}}
-            Object.values(raw.days).forEach(function(d){var index=d.items.findIndex(function(i){return i.id===s.itemId;}),item=d.items[index];if(!item||change.action==='order')return;
+            Object.values(raw.days).forEach(function(d){if(!d||!d.items)return;var index=d.items.findIndex(function(i){return i.id===s.itemId;}),item=d.items[index];if(!item||change.action==='order')return;
                 if(change.time){var start=window.DayBuilder.parseClock(change.time);if(item.preferred!==start){item.preferred=start;item.manualTime=true;changed=true;}}
                 if(change.action==='move-day'&&raw.days[change.date]&&raw.days[change.date]!==d){d.items.splice(index,1);raw.days[change.date].items.push(item);changed=true;}
                 if(change.action==='remove'){d.items.splice(index,1);releaseTimes(d);changed=true;}
@@ -2897,11 +2901,12 @@
             });
             appliedGroupChanges[s.itemId]=signature;
             if(cid){applied=read('gonow:applied:'+gid,[])||[];applied.push(cid);write('gonow:applied:'+gid,applied.slice(-500));}
-            if(changed)write('gonow:daybuilder:'+state.plan.id,raw);
+            if(changed&&planId)write('gonow:daybuilder:'+planId,raw);
             // The owner folds the change into the real trip and records its id, so the shared queue can be cleared.
-            var acct=window.goNowAccount,trips=readTrips(),trip=trips.find(function(t){return t.id===state.tripId;});
-            if(trip&&(changed||(cid&&s.owner))){if(changed)trip.builder=cloneData(raw);if(cid&&acct&&acct.owner())trip.appliedChanges=(trip.appliedChanges||[]).filter(function(x){return x!==cid;}).concat([cid]).slice(-300);writeTrips(trips);}
-            var was=applyingGroup;applyingGroup=true;try{if(changed&&state.screen==='plan')go('plan');}finally{applyingGroup=was;}
+            var acct=window.goNowAccount;
+            if(trip&&(changed||(cid&&s.owner))){if(changed)trip.builder=cloneData(raw);if(cid&&s.owner)trip.appliedChanges=(trip.appliedChanges||[]).filter(function(x){return x!==cid;}).concat([cid]).slice(-300);writeTrips(trips);}
+            var was=applyingGroup;applyingGroup=true;try{if(changed&&live&&state.screen==='plan')go('plan');}finally{applyingGroup=was;}
+            return !!changed;
         },
         restart:restart, home:goHome, startFromHome:function(){state.tripId=null;state.viewing='live';state.fromHome=true;go('start');}, midFlow:midFlow, tripConfirmed:tripConfirmed,
         state:state, go:go, isOahuPlan:isOahuPlan, isPickPlan:isPickPlan, buildICS:buildICS, planText:planText

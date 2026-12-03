@@ -81,6 +81,20 @@ service cloud.firestore {
     return keys.size() == 1 && keys.hasOnly([key]) && resource.data.locks.get(key, false) != true
       && key.matches('^[A-Za-z0-9_-]{1,120}$') && after[key] is map && after[key].size() <= 8 && after.size() <= 300;
    }
+   function leaving() {
+    let uid = request.auth.uid;
+    let before = resource.data;
+    let after = request.resource.data;
+    return uid != before.ownerId
+      && uid in before.memberIds
+      && !(uid in after.memberIds)
+      && !(uid in after.members)
+      && after.ownerId == before.ownerId
+      && after.diff(before).affectedKeys().hasOnly(['members','memberIds'])
+      && after.memberIds.size() == before.memberIds.size()-1
+      && before.memberIds.hasAll(after.memberIds)
+      && after.members.diff(before.members).affectedKeys().hasOnly([uid]);
+   }
    function memberChange() {
     let keys = request.resource.data.diff(resource.data).affectedKeys();
     // Members cannot write toast text (no spoofed "Owner removed X" notices).
@@ -98,7 +112,7 @@ service cloud.firestore {
      && sharedTrip(request.resource.data.trip);
    allow update: if signed() && ((owner() && request.resource.data.ownerId == resource.data.ownerId
        && (!('trip' in request.resource.data.diff(resource.data).affectedKeys()) || sharedTrip(request.resource.data.trip)))
-     || (member() && memberChange()) || joining());
+     || (member() && memberChange()) || joining() || (member() && leaving()));
    allow delete: if owner();
   }
   // Shared per-city place-ID lists. Google Places ToS: only place IDs (plus our own category label) are stored
