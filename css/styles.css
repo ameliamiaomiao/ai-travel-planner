@@ -1514,6 +1514,8 @@ button{overflow-wrap:normal;word-break:normal}
 [data-testid="trip-prep"] [data-testid="prep-section"]{display:block;width:100%;box-sizing:border-box;margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:16px;min-width:0}
 [data-testid="trip-prep"] summary{padding:10px 0;font-weight:600;cursor:pointer}
 [data-testid="trip-prep"] .packing-category{display:block;margin:10px 0;border-top:1px solid var(--line)}
+[data-testid="trip-prep"] .packing-category>summary{display:list-item;min-height:44px;color:var(--ink);font-size:15px;font-weight:650;line-height:1.35;cursor:pointer}
+[data-testid="trip-prep"] .packing-title{color:var(--ink);font-size:15px;font-weight:650;line-height:1.35}
 [data-testid="trip-prep"] .checkrow{display:flex;width:100%;box-sizing:border-box;min-height:44px;gap:10px;padding:8px 0}
 [data-testid="trip-prep"] .checkrow>span{flex:1;min-width:0}[data-testid="trip-prep"] .checkrow>label{width:auto;flex:0 0 64px;margin:0}[data-testid="trip-prep"] [data-quantity]{width:64px;min-width:0}
 [data-testid="trip-prep"] [data-testid="packing-list"]{display:block;width:100%;min-width:0}
@@ -1724,6 +1726,7 @@ body:has(#sheet[open][data-testid=pick-details]) .pick-footer{visibility:hidden;
 /* Local facts share the single collapsed Good to know row. */
 [data-testid="good-to-know"] { min-width:0; margin-block:16px; }
 [data-testid="trip-prep"] .checkrow span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-testid="packing-list"] .checkrow>span{white-space:normal;overflow:visible;text-overflow:unset}
 .partner-link,.book-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 14px;margin:8px 8px 0 0;border:1px solid var(--boundary);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none;position:relative;z-index:1}
 .partner-link { white-space:nowrap; }
 /* Account controls keep names and detail inside the sheet. */

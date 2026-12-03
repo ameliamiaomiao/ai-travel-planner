@@ -1622,12 +1622,46 @@
             rememberTrip();
     }
     function packingGroups() {
-        var p=state.plan, groups=JSON.parse(JSON.stringify(p.packing));
+        function packingLabel(value){
+            return String(value==null?'':value).replace(/\s+/g,' ').trim();
+        }
+        function packingGroupName(group, items, index){
+            var named=packingLabel(group&&(group.group||group.name||group.category||group.title||group.label||group.heading));
+            if(named)return named;
+            var blob=(items||[]).map(function(it){return (it.id||'')+' '+(it.name||'');}).join(' ').toLowerCase();
+            if(/passport|photo id|\bid\b|document|wallet|cash|confirm|qr/.test(blob))return 'Documents';
+            if(/swim|sunscreen|beach|towel|reef|snorkel/.test(blob))return 'Beach & water';
+            if(/shirt|shoe|cloth|outfit|jacket|sock|underwear/.test(blob))return 'Clothes';
+            if(/tooth|toiletr|medic|shampoo|lotion/.test(blob))return 'Toiletries';
+            if(/phone|charger|adapter|battery|camera|cable/.test(blob))return 'Tech';
+            return ['Documents','Clothes','Toiletries','Gear','Health','Extras'][index%6];
+        }
+        function packingSource(plan){
+            var raw=plan&&plan.packing;
+            if(Array.isArray(raw))return raw;
+            if(raw&&typeof raw==='object')return Object.keys(raw).map(function(key){var value=raw[key];return Array.isArray(value)?{group:key,items:value}:value;});
+            return [];
+        }
+        var groups=packingSource(state.plan).map(function(entry, index){
+            var box=Array.isArray(entry)?{items:entry}:entry||{};
+            var rawItems=Array.isArray(box.items)?box.items:Array.isArray(box.list)?box.list:Array.isArray(box.packing)?box.packing:[];
+            var items=rawItems.map(function(it, n){
+                if(typeof it==='string')it={name:it};
+                if(!it||typeof it!=='object')return null;
+                var name=packingLabel(it.name||it.title||it.label||it.text);
+                if(!name)return null;
+                var qty=Math.max(1, Math.min(99, Number(it.qty!=null?it.qty:it.quantity)||1));
+                return {id:packingLabel(it.id)||('pack-'+index+'-'+n), name:name, qty:qty, from:Array.isArray(it.from)?it.from:[]};
+            }).filter(Boolean);
+            return {group:packingGroupName(box, items, index), items:items};
+        }).filter(function(g){return g.items.length;});
         (state.packMeta.customPacking||[]).forEach(function(item) {
-            var group=groups.find(function(g) {
-                return g.group===item.group;
-            });
-            (group||groups[groups.length-1]).items.push(item);
+            var name=packingLabel(item&&(item.name||item.title));
+            if(!name)return;
+            var title=packingLabel(item.group)||'Extras';
+            var group=groups.find(function(g){return g.group===title;});
+            if(!group){group={group:title,items:[]};groups.push(group);}
+            group.items.push({id:item.id||('pack-custom-'+groups.length), name:name, qty:Math.max(1, Number(item.qty)||1), from:[]});
         });
         groups.forEach(function(g) {
             g.items.forEach(function(it) {
@@ -1637,7 +1671,7 @@
         groups.forEach(function(g){g.items=g.items.filter(function(it){return it.id!=='insurance'&&!/travel insurance details/i.test(it.name)&&it.id!=='adapter';});});
         // A plug adapter only when the destination's plugs differ from home.
         var plug=plugAdapter();if(plug&&groups.length){var tech=groups.find(function(g){return /tech|electronic|gear/i.test(g.group);})||groups[groups.length-1];if(!tech.items.some(function(it){return it.id==='plug-adapter';}))tech.items.push({id:'plug-adapter',name:'Plug adapter (Type '+plug+')',qty:1,from:[]});}
-        return groups.filter(function(g){return g.items.length;});
+        return groups.filter(function(g){return g.group&&g.items.length;});
     }
     function plugAdapter(){
         if(!window.LocalInfo||state.answers.mode==='local')return null;
@@ -2258,12 +2292,14 @@
         }), n=all.filter(function(it) {
             return state.packed[it.id];
         }).length;
-        return '<p id="packing-status" aria-live="polite">Packed '+n+' of '+all.length+(n===all.length?' — All packed. Have a great trip.':'')+'</p><div class="progress" id="packing-progress" role="progressbar" aria-label="Packing progress" aria-valuemin="0" aria-valuemax="'+all.length+'" aria-valuenow="'+n+'"><span style="width:'+(n/all.length*100)+'%"></span></div><div class="row"><label class="checkrow"><input type="checkbox" data-testid="hide-packed" '+(state.hidePacked?'checked':'')+'>Hide packed</label>'+btn('Reset ticks', 'reset-packing', 'outline')+'</div>'+groups.map(function(g, i) {
-            return'<details class="packing-category" '+(i===0?'open':'')+'><summary>'+esc(g.group)+'</summary>'+g.items.filter(function(it) {
-                return!state.hidePacked||!state.packed[it.id];
-            }).map(function(it) {
+        var shown=groups.map(function(g, i){
+            var items=g.items.filter(function(it){return it.name&&(!state.hidePacked||!state.packed[it.id]);});
+            return items.length?{group:g.group, items:items, index:i}:null;
+        }).filter(Boolean);
+        return '<p id="packing-status" aria-live="polite">Packed '+n+' of '+all.length+(n===all.length?' — All packed. Have a great trip.':'')+'</p><div class="progress" id="packing-progress" role="progressbar" aria-label="Packing progress" aria-valuemin="0" aria-valuemax="'+all.length+'" aria-valuenow="'+n+'"><span style="width:'+(n/all.length*100)+'%"></span></div><div class="row"><label class="checkrow"><input type="checkbox" data-testid="hide-packed" '+(state.hidePacked?'checked':'')+'>Hide packed</label>'+btn('Reset ticks', 'reset-packing', 'outline')+'</div>'+shown.map(function(g, i) {
+            return'<details class="packing-category" data-testid="packing-category" '+(i===0?'open':'')+'><summary><span class="packing-title">'+esc(g.group)+'</span></summary>'+g.items.map(function(it) {
                 return'<div class="checkrow"><input type="checkbox" data-testid="pack-item" data-pack-id="'+esc(it.id)+'" aria-label="Pack '+esc(it.name)+'" '+(state.packed[it.id]?'checked':'')+'><span>'+esc(it.name)+'</span><label class="pack-quantity-control"><span class="muted" aria-hidden="true">×</span><input type="number" min="1" max="99" value="'+it.qty+'" data-quantity="'+esc(it.id)+'" data-testid="pack-quantity" aria-label="Quantity for '+esc(it.name)+'"></label></div>';
-            }).join('')+btn('+ Add your own item', 'packing-add', '', 'data-pack-group="'+i+'"')+'</details>';
+            }).join('')+btn('+ Add your own item', 'packing-add', '', 'data-pack-group="'+g.index+'"')+'</details>';
         }).join('')+'<p class="footer-note">Counts are suggestions. Change any number.</p>';
     }
     function bindPacking() {
