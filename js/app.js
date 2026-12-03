@@ -2623,15 +2623,18 @@
         mapGeoTail=job.then(function(){},function(){});
         return job;
     }
-    function pinIcon(label, tilt){
+    function pinBox(label){
         var text=String(label||''), group=text.indexOf(' ')>=0;
-        var w=group?Math.min(180, Math.max(52, 20+text.length*9)):40;
-        var inner=group?'<span>'+text+'</span>':'<span style="display:block;transform:rotate('+tilt+'deg)">'+text+'</span>';
-        return L.divIcon({className:'map-pin'+(group?' map-pin-group':''),html:inner,iconSize:[w,40],iconAnchor:[Math.round(w/2),20]});
+        return {w:group?Math.min(180, Math.max(52, 20+text.length*9)):40, h:40, group:group};
     }
-    var leafletMap, stopLayers;
+    function pinIcon(label, tilt){
+        var text=String(label||''), box=pinBox(text);
+        var inner=box.group?'<span>'+text+'</span>':'<span style="display:block;transform:rotate('+tilt+'deg)">'+text+'</span>';
+        return L.divIcon({className:'map-pin'+(box.group?' map-pin-group':''),html:inner,iconSize:[box.w,box.h],iconAnchor:[Math.round(box.w/2),box.h/2]});
+    }
+    var leafletMap, stopLayers, pinLayer, pinStops=[];
     function expeditionUI(){
-        if(leafletMap&&!leafletMap.getContainer().isConnected){leafletMap.remove();leafletMap=stopLayers=null;}
+        if(leafletMap&&!leafletMap.getContainer().isConnected){leafletMap.remove();leafletMap=stopLayers=pinLayer=null;}
         var shell=view.querySelector('.shell');
         if(state.shared){shell.insertAdjacentHTML('afterbegin','<aside class="banner" data-testid="shared-banner">Shared trip — view only copy; changes stay on this device '+btn('Make it mine','adopt-shared','outline')+'</aside>');on('adopt-shared',function(){if(window.DayBuilder&&window.DayBuilder.persist)window.DayBuilder.persist();state.shared=false;state.sharedBuilder=null;var prep=prepRecord();prep.seen=true;savePrep(prep);save();persistEdits();write(KEY+'lastTrip',{answers:state.answers});history.replaceState({screen:'plan'},'','#plan');planRender(false);});}
         shell.insertAdjacentHTML('beforeend','<p class="stamped-footer '+(state.shared?'shared-stamp':'')+'" data-testid="stamped-footer">Planned with GoNow · ameliamiaomiao.github.io/ai-travel-planner</p>');
@@ -2657,7 +2660,7 @@
             fallback.textContent=note||'';
             if(!window.L){box.hidden=true;fallback.hidden=false;fallback.textContent="Map couldn't load. Today's stops are listed below.";list.innerHTML=groups.map(function(g,i){return '<li><span class="map-stop-no">'+(i+1)+'</span><span><strong>'+esc(g.rows[0].title)+'</strong><small>'+esc(g.rows[0].time)+'</small></span></li>';}).join('');return;}
             box.hidden=false;
-            if(leafletMap&&leafletMap.getContainer()!==box){leafletMap.remove();leafletMap=stopLayers=null;}
+            if(leafletMap&&leafletMap.getContainer()!==box){leafletMap.remove();leafletMap=stopLayers=pinLayer=null;}
             if(!leafletMap){
                 leafletMap=L.map(box,{zoomControl:false,attributionControl:true});
                 leafletMap.attributionControl.setPrefix('');
@@ -2668,20 +2671,65 @@
             }
             leafletMap.closePopup();
             stopLayers.clearLayers();
-            var points=placed.map(function(g){return [g.point.lat,g.point.lng];});
+            var flat=[];
+            placed.forEach(function(g){g.rows.forEach(function(r){if(g.point)flat.push({point:g.point,row:r});});});
+            flat.sort(function(a,b){return (a.row.number||0)-(b.row.number||0);});
+            var points=flat.map(function(s){return [s.point.lat,s.point.lng];});
             if(points.length>1){
                 L.polyline(points,{color:'#E4CBA8',weight:8,opacity:.95,lineCap:'round'}).addTo(stopLayers);
                 L.polyline(points,{color:'#C23B22',weight:2.5,opacity:.85,dashArray:'1 9',lineCap:'round'}).addTo(stopLayers);
             }
-            var tilts=[-3,2,-1,3,-2];
-            placed.forEach(function(g){
-                var nums=g.rows.map(function(r){return r.number;}).filter(Boolean);
-                var pinText=nums.join(' ')||String(g.number||'');
-                var label=g.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
-                L.marker([g.point.lat,g.point.lng],{title:'Stops '+pinText+': '+g.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((nums[0]||g.number||1)-1)%tilts.length])}).bindPopup(label,{autoPan:true,autoPanPadding:[28,28],maxWidth:320,minWidth:260}).addTo(stopLayers);
-            });
+            pinStops=flat;
+            if(!pinLayer){pinLayer=L.featureGroup().addTo(leafletMap);}
+            if(!leafletMap._gonowPinZoom){leafletMap._gonowPinZoom=true;leafletMap.on('zoomend',redrawPins);}
             leafletMap.invalidateSize();
-            if(points.length)leafletMap.fitBounds(L.latLngBounds(points),{padding:[36,36],maxZoom:points.length===1?14:15});
+            if(points.length)leafletMap.fitBounds(L.latLngBounds(points),{padding:[52,52],maxZoom:points.length===1?14:15});
+            redrawPins();
+        }
+        // Pins that overlap at the zoom on screen share one marker. Zooming in splits them again.
+        function screenClusters(stops){
+            var clusters=stops.map(function(s){return {members:[s]};});
+            function place(c){
+                var lat=0,lng=0;
+                c.members.forEach(function(m){lat+=m.point.lat;lng+=m.point.lng;});
+                c.point={lat:lat/c.members.length,lng:lng/c.members.length};
+                c.px=leafletMap.latLngToContainerPoint([c.point.lat,c.point.lng]);
+                c.rows=c.members.map(function(m){return m.row;}).sort(function(a,b){return (a.number||0)-(b.number||0);});
+                c.label=c.rows.map(function(r){return r.number;}).filter(Boolean).join(' ');
+            }
+            clusters.forEach(place);
+            function hit(a,b){
+                var A=pinBox(a.label), B=pinBox(b.label), gap=8;
+                return Math.abs(a.px.x-b.px.x)<(A.w+B.w)/2+gap && Math.abs(a.px.y-b.px.y)<(A.h+B.h)/2+gap;
+            }
+            var changed=true, guard=0;
+            while(changed && guard++<40){
+                changed=false;
+                for(var i=0;i<clusters.length;i++){
+                    for(var j=i+1;j<clusters.length;j++){
+                        if(!hit(clusters[i],clusters[j]))continue;
+                        clusters[i].members=clusters[i].members.concat(clusters[j].members);
+                        clusters.splice(j,1);
+                        place(clusters[i]);
+                        changed=true;
+                        break;
+                    }
+                    if(changed)break;
+                }
+            }
+            return clusters;
+        }
+        function redrawPins(){
+            if(!leafletMap||!pinLayer)return;
+            pinLayer.clearLayers();
+            if(!pinStops.length||!leafletMap._loaded)return;
+            var tilts=[-3,2,-1,3,-2];
+            screenClusters(pinStops).forEach(function(c){
+                var pinText=c.label||String(c.rows[0]&&c.rows[0].number||'');
+                var popup=c.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
+                var mapW=leafletMap.getSize().x||280, inner=Math.max(140, Math.min(280, mapW-96));
+                L.marker([c.point.lat,c.point.lng],{title:'Stops '+pinText+': '+c.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((c.rows[0]&&c.rows[0].number||1)-1)%tilts.length])}).bindPopup(popup,{autoPan:true,autoPanPaddingTopLeft:[56,16],autoPanPaddingBottomRight:[16,16],maxWidth:inner,minWidth:inner}).addTo(pinLayer);
+            });
         }
         function drawMap(){
             if(!map || !mapBox.isConnected)return;
@@ -2702,20 +2750,15 @@
                     return {point:locateStop(it, rows), rows:[{title:it.title,time:stopClock(it,!!built),item:it}]};
                 });
             }
-            // Same-day stops share a pin when they sit on the same spot, even if other stops come between them.
+            // Number every placed stop. Pins that overlap are joined later from their on-screen pixels, not from a fixed distance.
             function clusterStops(groups){
                 var stops=[];
                 groups.forEach(function(g){(g.rows||[]).forEach(function(r){stops.push({point:r.point||g.point, row:r});});});
-                var n=0;
-                stops.forEach(function(s){if(s.point)s.row.number=++n;else delete s.row.number;});
-                function near(a,b){var dy=(a.lat-b.lat)*110540,dx=(a.lng-b.lng)*111320*Math.cos(((a.lat+b.lat)/2)*Math.PI/180);return Math.hypot(dx,dy)<=750;}
-                var out=[];
+                var n=0, out=[];
                 stops.forEach(function(s){
-                    if(!s.point){out.push({point:null,rows:[s.row]});return;}
-                    var found=null;
-                    for(var i=0;i<out.length;i++)if(out[i].point&&near(out[i].point,s.point)){found=out[i];break;}
-                    if(found)found.rows.push(s.row);
-                    else out.push({point:s.point,rows:[s.row]});
+                    if(!s.point){delete s.row.number;out.push({point:null,rows:[s.row]});return;}
+                    s.row.number=++n;
+                    out.push({point:s.point,rows:[s.row]});
                 });
                 return out;
             }

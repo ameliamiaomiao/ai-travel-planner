@@ -1292,7 +1292,9 @@ button:hover:not(:disabled){background:var(--soft);color:var(--ink)}
 .map-days{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:2px}
 .map-days button{flex:0 0 auto;width:auto;max-width:none;white-space:nowrap;border-radius:999px;background:transparent;border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);font-size:15px;padding:8px 14px}
 .treasure-map .map-days [data-testid=map-day-select][aria-pressed=true]{background:var(--ink);color:var(--on-accent);border-color:var(--ink)}
-[data-testid=trip-map]{border-radius:22px;overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent)}
+[data-testid=trip-map]{border-radius:22px;overflow:visible;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 8%,transparent);container-type:inline-size}
+[data-testid=trip-map] .leaflet-map-pane{overflow:visible}
+[data-testid=trip-map] .leaflet-tile-pane{border-radius:22px;overflow:hidden}
 [data-testid=trip-map] .leaflet-tile-pane{filter:sepia(.5) saturate(.42) hue-rotate(12deg) brightness(1.05) contrast(.9)}
 [data-testid=trip-map]::after{content:"";position:absolute;inset:0;z-index:250;pointer-events:none;background-image:radial-gradient(rgba(110,68,28,.05) .5px,transparent .7px);background-size:3px 3px;mix-blend-mode:multiply}
 .map-pin{background:#C23B22;color:#FFFBF3;border:2px solid #F3E4D0;font-family:var(--font-display);font-weight:500;line-height:36px;border-radius:46% 54% 48% 52%}
@@ -1310,7 +1312,7 @@ button:hover:not(:disabled){background:var(--soft);color:var(--ink)}
 .leaflet-control-attribution a{color:var(--ink-2)!important}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#FFFBF3;color:var(--ink);box-shadow:var(--shadow-card);border-radius:16px}
 .leaflet-popup,.leaflet-popup-content-wrapper,.leaflet-popup-content{overflow-wrap:normal;word-break:normal;hyphens:none}
-.leaflet-popup-content{width:280px!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:10px 16px 12px;font-family:var(--font-ui);font-size:15px;line-height:1.35;white-space:normal}
+.leaflet-popup-content{width:min(280px, calc(100cqw - 96px))!important;max-width:min(280px, calc(100cqw - 96px))!important;min-width:0!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:8px 12px 10px;font-family:var(--font-ui);font-size:15px;line-height:1.35;white-space:normal;box-sizing:border-box}
 .leaflet-popup-content strong{font-family:var(--font-display);font-weight:500;font-size:16px;line-height:1.3;overflow-wrap:normal;word-break:normal}
 .map-pin-group{width:auto;min-width:44px;padding:0 10px;border-radius:999px;line-height:36px;white-space:nowrap;letter-spacing:.02em}
 .map-pop-stop{display:block;padding:6px 0}
