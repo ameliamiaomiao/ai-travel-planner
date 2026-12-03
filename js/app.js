@@ -2681,19 +2681,148 @@
             }
             pinStops=flat;
             if(!pinLayer){pinLayer=L.featureGroup().addTo(leafletMap);}
-            if(!leafletMap._gonowPinZoom){leafletMap._gonowPinZoom=true;leafletMap.on('zoomend',redrawPins);}
+            if(!leafletMap._gonowPinZoom){
+                leafletMap._gonowPinZoom=true;
+                leafletMap.on('zoomend',function(){redrawPins();applyPinZoomLimit();});
+                leafletMap.on('popupopen',function(ev){if(!ev.popup)return;fitPopupStops(ev.popup);nudgePopup(ev.popup);});
+            }
             leafletMap.invalidateSize();
-            if(points.length)leafletMap.fitBounds(L.latLngBounds(points),{padding:[52,52],maxZoom:points.length===1?14:15});
+            if(points.length){
+                leafletMap.setMaxZoom(19);
+                leafletMap.fitBounds(L.latLngBounds(points),{padding:[52,52],maxZoom:points.length===1?14:15,animate:false});
+            }
             redrawPins();
+            applyPinZoomLimit();
+        }
+        // The next zoom level is allowed only when every pin still sits fully inside the map and clear of +/-.
+        function containerPointAt(latlng, zoom){
+            var size=leafletMap.getSize();
+            var projected=leafletMap.project(L.latLng(latlng.lat, latlng.lng), zoom);
+            var center=leafletMap.project(leafletMap.getCenter(), zoom);
+            return L.point(projected.x-center.x+size.x/2, projected.y-center.y+size.y/2);
+        }
+        function pinFrame(){
+            var size=leafletMap.getSize();
+            var ctrl=leafletMap.getContainer().querySelector('.leaflet-control-zoom');
+            var mapRect=leafletMap.getContainer().getBoundingClientRect();
+            var box={l:12,t:12,r:46,b:86};
+            if(ctrl){
+                var r=ctrl.getBoundingClientRect();
+                box={l:r.left-mapRect.left,t:r.top-mapRect.top,r:r.right-mapRect.left,b:r.bottom-mapRect.top};
+            }
+            return {w:size.x,h:size.y,ctrl:box,inset:4,gap:4};
+        }
+        function clusterFits(c, frame){
+            var box=pinBox(c.label);
+            var left=c.px.x-box.w/2, top=c.px.y-box.h/2, right=left+box.w, bottom=top+box.h;
+            if(left<frame.inset||top<frame.inset||right>frame.w-frame.inset||bottom>frame.h-frame.inset)return false;
+            var ctrl=frame.ctrl;
+            var overlap=right>ctrl.l-frame.gap&&left<ctrl.r+frame.gap&&bottom>ctrl.t-frame.gap&&top<ctrl.b+frame.gap;
+            return !overlap;
+        }
+        function pinsFitAt(zoom){
+            if(!pinStops.length)return true;
+            var frame=pinFrame();
+            var clusters=screenClusters(pinStops, zoom);
+            for(var i=0;i<clusters.length;i++)if(!clusterFits(clusters[i], frame))return false;
+            return true;
+        }
+        function applyPinZoomLimit(){
+            if(!leafletMap||!leafletMap._loaded)return;
+            var max=leafletMap.getZoom(), guard=0;
+            while(max<19&&guard++<8&&pinsFitAt(max+1))max++;
+            if(leafletMap.getMaxZoom()!==max)leafletMap.setMaxZoom(max);
+        }
+        function fitPopupStops(popup){
+            popup._gonowShrink=0;
+            var content=popup.getElement()&&popup.getElement().querySelector('.leaflet-popup-content');
+            if(!content)return;
+            var stops=[].slice.call(content.querySelectorAll('.map-pop-stop'));
+            if(stops.length<2)return;
+            var available=content.clientHeight, natural=content.scrollHeight;
+            if(natural<=available+1)return;
+            var heights=stops.map(function(s){return s.offsetHeight;});
+            var sum=0, fit=0;
+            for(var i=0;i<heights.length;i++){
+                if(sum+heights[i]>available+1)break;
+                sum+=heights[i];
+                fit=sum;
+            }
+            if(!(fit>0&&fit<natural-1))return;
+            popup._gonowShrink=available-fit;
+            var spacer=document.createElement('div');
+            spacer.setAttribute('data-pop-spacer','');
+            spacer.style.height=fit+'px';
+            content.appendChild(spacer);
+            content.style.height=fit+'px';
+            content.style.overflowY='auto';
+            content.style.overflowX='hidden';
+            var bounds=[0], total=0;
+            heights.forEach(function(h){total+=h;bounds.push(total);});
+            var points=bounds.filter(function(s){
+                if(s<0||s>=total)return false;
+                var end=s+fit;
+                if(end>=total-1)return true;
+                return bounds.some(function(b){return Math.abs(b-end)<=1;});
+            });
+            var cover=points.filter(function(s){return s+fit>=total-1;});
+            if(cover.length){
+                var first=cover[0];
+                cover.forEach(function(s){if(s<first)first=s;});
+                points=points.filter(function(s){return s<=first;});
+            }
+            if(!points.length)points=[0];
+            content._gonowPoints=points;
+            if(!content._gonowSnap){
+                content._gonowSnap=true;
+                var timer;
+                content.addEventListener('scroll',function(){
+                    var pts=content._gonowPoints||[0];
+                    clearTimeout(timer);
+                    timer=setTimeout(function(){
+                        var y=content.scrollTop, best=pts[0], dist=Infinity;
+                        pts.forEach(function(p){var d=Math.abs(p-y);if(d<dist){dist=d;best=p;}});
+                        if(Math.abs(best-content.scrollTop)>1)content.scrollTop=best;
+                    },60);
+                });
+            }
+        }
+        function nudgePopup(popup){
+            var el=popup.getElement();
+            if(!el)return;
+            var base=(el.style.transform||'').replace(/ translate\([^)]*\)/g,'');
+            el.style.transform=base;
+            var shift=popup._gonowShrink||0;
+            if(shift)el.style.transform=base+' translate(0px,'+shift+'px)';
+            var mapRect=leafletMap.getContainer().getBoundingClientRect();
+            var popRect=el.getBoundingClientRect();
+            var pad=6, dx=0, dy=shift;
+            if(popRect.left<mapRect.left+pad)dx=(mapRect.left+pad)-popRect.left;
+            if(popRect.right+dx>mapRect.right-pad)dx+=(mapRect.right-pad)-(popRect.right+dx);
+            if(popRect.top<mapRect.top+pad)dy+=(mapRect.top+pad)-popRect.top;
+            if(popRect.bottom+(dy-shift)>mapRect.bottom-pad)dy+=(mapRect.bottom-pad)-(popRect.bottom+(dy-shift));
+            var ctrl=leafletMap.getContainer().querySelector('.leaflet-control-zoom');
+            if(ctrl){
+                var cr=ctrl.getBoundingClientRect();
+                var left=popRect.left+dx, right=popRect.right+dx, top=popRect.top+(dy-shift), bottom=popRect.bottom+(dy-shift);
+                var hit=left<cr.right&&right>cr.left&&top<cr.bottom&&bottom>cr.top;
+                if(hit){
+                    var pushX=(cr.right+pad)-left, pushY=(cr.bottom+pad)-top;
+                    var roomX=(mapRect.right-pad)-right, roomY=(mapRect.bottom-pad)-bottom;
+                    if(pushX<=roomX+0.5)dx+=pushX;
+                    else if(pushY<=roomY+0.5)dy+=pushY;
+                }
+            }
+            el.style.transform=base+((dx||dy)?' translate('+dx+'px,'+dy+'px)':'');
         }
         // Pins that overlap at the zoom on screen share one marker. Zooming in splits them again.
-        function screenClusters(stops){
+        function screenClusters(stops, zoom){
             var clusters=stops.map(function(s){return {members:[s]};});
             function place(c){
                 var lat=0,lng=0;
                 c.members.forEach(function(m){lat+=m.point.lat;lng+=m.point.lng;});
                 c.point={lat:lat/c.members.length,lng:lng/c.members.length};
-                c.px=leafletMap.latLngToContainerPoint([c.point.lat,c.point.lng]);
+                c.px=zoom==null?leafletMap.latLngToContainerPoint([c.point.lat,c.point.lng]):containerPointAt(c.point, zoom);
                 c.rows=c.members.map(function(m){return m.row;}).sort(function(a,b){return (a.number||0)-(b.number||0);});
                 c.label=c.rows.map(function(r){return r.number;}).filter(Boolean).join(' ');
             }
@@ -2729,8 +2858,8 @@
                 var popup=c.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
                 var mapSize=leafletMap.getSize();
                 var maxW=Math.min(280, Math.max(120, (mapSize.x||280)-110));
-                var maxH=Math.max(140, (mapSize.y||320)-104);
-                L.marker([c.point.lat,c.point.lng],{title:'Stops '+pinText+': '+c.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((c.rows[0]&&c.rows[0].number||1)-1)%tilts.length])}).bindPopup(popup,{autoPan:true,autoPanPaddingTopLeft:[48,12],autoPanPaddingBottomRight:[12,28],maxWidth:maxW,minWidth:maxW,maxHeight:maxH}).addTo(pinLayer);
+                var maxH=Math.max(160, (mapSize.y||320)-72);
+                L.marker([c.point.lat,c.point.lng],{title:'Stops '+pinText+': '+c.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((c.rows[0]&&c.rows[0].number||1)-1)%tilts.length])}).bindPopup(popup,{autoPan:false,maxWidth:maxW,minWidth:maxW,maxHeight:maxH}).addTo(pinLayer);
             });
         }
         function drawMap(){
