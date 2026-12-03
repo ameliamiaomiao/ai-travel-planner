@@ -127,6 +127,20 @@ const generic=ctx.prepTasks();
 assert(generic.some(t=>t.kind==='visa'));assert(!generic.some(t=>t.kind==='id'));
 assert.equal(generic.filter(t=>/insurance/i.test(t.text)).length,1);
 ctx.state.plan=savedPlan;
+const legacy={title:'Saved',days:[],packing:[
+ {category:'Clothes',list:[{title:'Linen shirt',quantity:2},{title:''}]},
+ {name:'Toiletries',items:['Toothbrush',{label:'Sunscreen',qty:1}]},
+ {items:[{id:'passport',text:'Passport'}]}
+]};
+ctx.state.plan=legacy;ctx.state.packMeta={};ctx.state.packed={};
+const legacyGroups=ctx.packingGroups();
+assert.deepEqual(legacyGroups.map(g=>g.group),['Clothes','Toiletries','Documents']);
+assert.equal(legacyGroups[0].items[0].name,'Linen shirt');
+assert.equal(legacyGroups[0].items.length,1);
+assert.equal(legacyGroups[2].items[0].name,'Passport');
+ctx.state.plan={title:'Empty',days:[],packing:[{category:'',items:[{title:''}]}]};
+assert.equal(ctx.packingGroups().length,0);
+ctx.state.plan=savedPlan;
 console.log('PASS generic packing insurance and international passport dedupe');
 
 // Item H uses the same eligibility for links and prep across destinations.
