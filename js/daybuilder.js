@@ -1142,16 +1142,31 @@ function mount(root, ctx = {}) {
         if (item.kind === 'travel' || /\b(uber|lyft|taxi|rideshare)\b/i.test(title)) return 'car';
         return '';
     }
+    function shortHop(label) {
+        const match = String(label || '').match(/\b(walk|uber|lyft|taxi|shuttle|bus|rideshare)\b[^0-9]*(\d+)/i);
+        if (!match) return String(label || '').replace(/\s+/g, ' ').trim();
+        const name = {walk:'Walk', uber:'Uber', lyft:'Lyft', taxi:'Taxi', shuttle:'Shuttle', bus:'Bus', rideshare:'Ride'}[match[1].toLowerCase()] || 'Ride';
+        return name + ' · ' + match[2] + ' min';
+    }
     function connectorBit(item) {
-        const when = item.textTime && item.textTime !== 'Add flight time' ? item.textTime : (item.start != null && item.end != null ? range(item.start, item.end) : '');
         const title = String(item.title || '').replace(/\s+/g, ' ').trim();
-        return {text: [title, when].filter(Boolean).join(' · '), icon: legIconName(item)};
+        const minutes = item.start != null && item.end != null && item.end > item.start ? Math.round(item.end - item.start) : null;
+        const mode = /shuttle/i.test(title) ? 'Shuttle' : /\bbus\b/i.test(title) ? 'Bus' : /\bwalk\b/i.test(title) ? 'Walk' : /\blyft\b/i.test(title) ? 'Lyft' : /\btaxi\b/i.test(title) ? 'Taxi' : 'Uber';
+        const when = item.textTime && item.textTime !== 'Add flight time' ? item.textTime : (item.start != null && item.end != null ? range(item.start, item.end) : '');
+        const place = title.replace(/^(uber reserve|uber|lyft|taxi|rideshare|free kahala shuttle|shuttle|walk|bus)\b[:\s–-]*/i, '').replace(/^(from|to)\s+/i, '').trim();
+        return {short: minutes ? mode + ' · ' + minutes + ' min' : (shortHop(title) || mode), detail: [place, when].filter(Boolean).join(' · '), icon: legIconName(item)};
     }
     function legHTML(parts) {
-        const bits = parts.filter(part => part && part.text);
+        const bits = parts.filter(part => part && (part.short || part.text));
         if (!bits.length) return '';
-        const body = bits.map(part => (part.icon && legPaths[part.icon] ? `<svg class="db-leg-icon" data-transport-icon="${part.icon}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${legPaths[part.icon]}"/></svg>` : '') + esc(part.text)).join(' · ');
-        return `<div class="db-leg" data-testid="db-leg"><span>${body}</span></div>`;
+        const iconFor = part => part.icon && legPaths[part.icon] ? `<svg class="db-leg-icon" data-transport-icon="${part.icon}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${legPaths[part.icon]}"/></svg>` : '';
+        const body = bits.map(part => iconFor(part) + esc(part.short || part.text)).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
+        const details = bits.map(part => part.detail).filter(Boolean);
+        const line = details.length
+            ? `<button type="button" class="db-leg-label" data-testid="db-leg-toggle" aria-expanded="false">${body}</button>`
+            : `<span class="db-leg-label">${body}</span>`;
+        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(detail)}</p>`).join('')}</div>` : '';
+        return `<div class="db-leg-wrap" data-testid="db-leg-wrap"><div class="db-leg" data-testid="db-leg">${line}</div>${more}</div>`;
     }
     function yoursGap(items) {
         let best = null;
@@ -1197,10 +1212,14 @@ function mount(root, ctx = {}) {
         let marked = false;
         const parts = [];
         const html = [];
-        const flush = () => { if (parts.length) html.push(legHTML(parts.splice(0, parts.length))); };
+        const flush = () => { while (parts.length) html.push(legHTML([parts.shift()])); };
         items.forEach(i => {
-            if (i.walkBack) parts.push({text: 'Walk ~10 min'});
-            if (i.travel && i.travel.label) parts.push({text: i.travel.label});
+            if (i.walkBack) parts.push({short: 'Walk · 10 min', detail: 'Walk ~10 min'});
+            if (i.travel && i.travel.label) {
+                const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
+                const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
+                parts.push({short: shortHop(i.travel.label), detail: [i.travel.label, i.place || '', when].filter(Boolean).join(' · '), icon: hopIcon});
+            }
             if (isConnector(i)) { parts.push(connectorBit(i)); return; }
             flush();
             const yours = !marked && isYoursStop(i);
@@ -1402,6 +1421,15 @@ function mount(root, ctx = {}) {
         if(['ArrowUp','ArrowDown'].includes(e.key)&&!picked){e.preventDefault();e.stopImmediatePropagation();const items=[...menu.querySelectorAll('button:not(:disabled)')];const n=items.indexOf(document.activeElement);items[(n+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();}
     });
     root.addEventListener('click', e => {
+        const legToggle = e.target.closest('[data-testid=db-leg-toggle]');
+        if (legToggle && legToggle.dataset && legToggle.dataset.testid === 'db-leg-toggle') {
+            const wrap = legToggle.closest('[data-testid=db-leg-wrap]');
+            const detail = wrap && wrap.querySelector('[data-testid=db-leg-detail]');
+            const open = legToggle.getAttribute('aria-expanded') === 'true';
+            legToggle.setAttribute('aria-expanded', String(!open));
+            if (detail) detail.hidden = open;
+            return;
+        }
         const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-flight-conflict-edit]');
         if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
         const flightButton=e.target.closest('[data-testid=add-flight-time]');

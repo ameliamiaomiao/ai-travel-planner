@@ -2624,7 +2624,10 @@
         return job;
     }
     function pinIcon(label, tilt){
-        return L.divIcon({className:'map-pin',html:'<span style="display:block;transform:rotate('+tilt+'deg)">'+label+'</span>',iconSize:[40,40],iconAnchor:[20,20]});
+        var text=String(label||''), group=text.indexOf(' ')>=0;
+        var w=group?Math.min(180, Math.max(52, 20+text.length*9)):40;
+        var inner=group?'<span>'+text+'</span>':'<span style="display:block;transform:rotate('+tilt+'deg)">'+text+'</span>';
+        return L.divIcon({className:'map-pin'+(group?' map-pin-group':''),html:inner,iconSize:[w,40],iconAnchor:[Math.round(w/2),20]});
     }
     var leafletMap, stopLayers;
     function expeditionUI(){
@@ -2648,7 +2651,8 @@
         function paintMap(groups, note){
             var list=get('map-stop-list'), fallback=get('map-fallback'), box=get('trip-map');
             var placed=groups.filter(function(g){return g.point;});
-            list.innerHTML=placed.map(function(g){return '<li><span class="map-stop-no">'+g.number+'</span><span><strong>'+g.rows.map(function(r){return esc(r.title);}).join(' · ')+'</strong><small>'+g.rows.map(function(r){return esc(r.time);}).filter(Boolean).join(' · ')+'</small></span></li>';}).join('');
+            var listed=placed.reduce(function(all,g){return all.concat(g.rows);},[]).slice().sort(function(a,b){return (a.number||99)-(b.number||99);});
+            list.innerHTML=listed.map(function(r){return '<li><span class="map-stop-no">'+(r.number||'')+'</span><span><strong>'+esc(r.title)+'</strong><small>'+esc(r.time||'')+'</small></span></li>';}).join('');
             fallback.hidden=!note;
             fallback.textContent=note||'';
             if(!window.L){box.hidden=true;fallback.hidden=false;fallback.textContent="Map couldn't load. Today's stops are listed below.";list.innerHTML=groups.map(function(g,i){return '<li><span class="map-stop-no">'+(i+1)+'</span><span><strong>'+esc(g.rows[0].title)+'</strong><small>'+esc(g.rows[0].time)+'</small></span></li>';}).join('');return;}
@@ -2671,8 +2675,12 @@
             }
             var tilts=[-3,2,-1,3,-2];
             placed.forEach(function(g){
-                var label=g.rows.map(function(r){return '<strong>'+esc(r.title)+'</strong>'+(r.time?'<br>'+esc(r.time):'');}).join('<hr>');
-                L.marker([g.point.lat,g.point.lng],{title:'Stop '+g.number+': '+g.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(String(g.number),tilts[(g.number-1)%tilts.length])}).bindPopup(label).addTo(stopLayers);
+                var nums=g.rows.map(function(r){return r.number;}).filter(Boolean);
+                var pinText=nums.join(' ')||String(g.number||'');
+                var label=g.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
+                var marker=L.marker([g.point.lat,g.point.lng],{title:'Stops '+pinText+': '+g.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((nums[0]||g.number||1)-1)%tilts.length])}).bindPopup(label,{autoPan:true,autoPanPaddingTopLeft:[52,12],autoPanPaddingBottomRight:[16,12],maxWidth:250,minWidth:210});
+                marker.on('popupopen',function(){var y=leafletMap.latLngToContainerPoint(marker.getLatLng()).y;if(y<150)leafletMap.panBy([0,y-170],{animate:false});});
+                marker.addTo(stopLayers);
             });
             leafletMap.invalidateSize();
             if(points.length)leafletMap.fitBounds(L.latLngBounds(points),{padding:[36,36],maxZoom:points.length===1?14:15});
@@ -2692,33 +2700,41 @@
                     if(!connector)return true;
                     return /airport|\bhnl\b|land at/i.test(it.title||'')||!!readCoord(it);
                 });
-                var groups=[], last='';
-                stops.forEach(function(it){
-                    var point=locateStop(it, rows);
-                    var row={title:it.title,time:stopClock(it,!!built),item:it};
-                    var key=point?point.lat.toFixed(4)+','+point.lng.toFixed(4):'';
-                    if(point&&key===last)groups[groups.length-1].rows.push(row);
-                    else groups.push({point:point,rows:[row]});
-                    last=key;
+                return stops.map(function(it){
+                    return {point:locateStop(it, rows), rows:[{title:it.title,time:stopClock(it,!!built),item:it}]};
                 });
-                var number=0;
-                groups.forEach(function(g){if(g.point)g.number=++number;});
-                return groups;
+            }
+            // Same-day stops share a pin when they sit on the same spot, even if other stops come between them.
+            function clusterStops(groups){
+                var stops=[];
+                groups.forEach(function(g){(g.rows||[]).forEach(function(r){stops.push({point:r.point||g.point, row:r});});});
+                var n=0;
+                stops.forEach(function(s){if(s.point)s.row.number=++n;else delete s.row.number;});
+                function near(a,b){var dy=(a.lat-b.lat)*110540,dx=(a.lng-b.lng)*111320*Math.cos(((a.lat+b.lat)/2)*Math.PI/180);return Math.hypot(dx,dy)<=750;}
+                var out=[];
+                stops.forEach(function(s){
+                    if(!s.point){out.push({point:null,rows:[s.row]});return;}
+                    var found=null;
+                    for(var i=0;i<out.length;i++)if(out[i].point&&near(out[i].point,s.point)){found=out[i];break;}
+                    if(found)found.rows.push(s.row);
+                    else out.push({point:s.point,rows:[s.row]});
+                });
+                return out;
             }
             var groups=assemble(catalog);
             var missing=groups.filter(function(g){return !g.point;}).length;
             var center=destinationCenter();
             if(!groups.some(function(g){return g.point;})&&center){
                 groups=[{point:center,number:1,rows:[{title:center.name||'Your destination',time:''}]}].concat(groups);
-                paintMap(groups.filter(function(g){return g.point;}), missing?'Showing the area. A few stops don’t have a precise pin yet.':'');
-            } else paintMap(groups, missing?'A few stops don’t have a precise pin yet.':'');
+                paintMap(clusterStops(groups).filter(function(g){return g.point;}), missing?'Showing the area. A few stops don’t have a precise pin yet.':'');
+            } else paintMap(clusterStops(groups), missing?'A few stops don’t have a precise pin yet.':'');
             cityCatalogRows().then(function(rows){
                 if(token!==mapDrawToken)return;
                 catalog=rows||[];
                 if(rows.center)center=rows.center;
                 var next=assemble(catalog);
                 var still=next.filter(function(g){return !g.point;});
-                if(!still.length){paintMap(next,'');return;}
+                if(!still.length){paintMap(clusterStops(next),'');return;}
                 var anchor=center;
                 var chain=Promise.resolve();
                 still.slice(0,6).forEach(function(group){
@@ -2739,8 +2755,7 @@
                     var placed=next.filter(function(g){return g.point;});
                     var left=next.length-placed.length;
                     if(!placed.length&&center){placed=[{point:center,number:1,rows:[{title:center.name||'Your destination',time:''}]}];left=next.length;}
-                    var n=0;placed.forEach(function(g){g.number=++n;});
-                    paintMap(placed, left?'A few stops don’t have a precise pin yet.':'');
+                    paintMap(clusterStops(placed), left?'A few stops don’t have a precise pin yet.':'');
                 });
             }).catch(function(){});
         }
@@ -2748,11 +2763,18 @@
         function setMap(value,persist){map=value;if(value)requestAnimationFrame(drawMap);get('treasure-map').hidden=!value;var days=content.querySelector('.itinerary-days');if(days)days.hidden=value;if(content.querySelector('.daynav'))content.querySelector('.daynav').hidden=value;var builder=content.querySelector('.db-root');if(builder)builder.hidden=value;get('view-list').setAttribute('aria-pressed',String(!value));get('view-map').setAttribute('aria-pressed',String(value));if(persist){try{localStorage.setItem(KEY+'view',value?'map':'list');}catch(e){}if(value)earn('Viewed the map');}}
         setMap(map,false);on('view-map',function(){setMap(true,true);});on('view-list',function(){setMap(false,true);});
     }
+    // Review sample for the after-trip card (variation A). A later trip-driven card can fill
+    // nights from the date span, hours outside from time away from the stay, and slow afternoons
+    // from the day's rest blocks. This screen always shows the Oahu sample so the card can be reviewed.
+    function afterTripScreen(){
+        view.innerHTML='<div class="shell after-trip-screen" data-testid="after-trip"><article class="after-card" data-testid="after-card"><p class="after-kicker">After your trip</p><h1 id="step-title">Oahu</h1><p class="after-dates">Nov 25–29</p><hr class="after-rule"><div class="after-stats"><div class="after-stat"><strong>4</strong><span>Full<br>nights</span></div><div class="after-stat"><strong>9</strong><span>Hours<br>outside</span></div><div class="after-stat"><strong>3</strong><span>Slow<br>afternoons</span></div></div><p class="after-line">One sunrise you didn&#8217;t<br>set an alarm for.</p><p class="after-close">Come home better than you left.</p></article></div>';
+    }
     function render() {
         hideAiFab();
         if(state.screen==='prep')prepScreen();
         else if(state.screen==='credits')creditsScreen();
         else if(state.screen==='home')home();
+        else if(state.screen==='after')afterTripScreen();
         else if(state.screen==='local-plan')localPlan();
         else if(state.screen==='pick-activities'||state.screen==='pick-food')pickScreen();
         else if(state.screen==='draft')draftScreen();
@@ -2915,7 +2937,7 @@
     if(location.hash.indexOf('#trip=')===0)restoreShared();
     else {
         migrateLegacyTrip();scrubPhotoKeys();if(window.GoNowPlaceSource)pruneCatalogs();
-        newTripFlow=false;go(/^#(community|profile)$/.test(location.hash)&&pages?location.hash.slice(1):'home');
+        newTripFlow=false;go(/^(community|profile)$/.test(location.hash.slice(1))&&pages?location.hash.slice(1):location.hash==='#after'?'after':'home');
     }
 }
 ());
