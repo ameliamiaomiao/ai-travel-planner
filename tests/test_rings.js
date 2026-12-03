@@ -67,7 +67,7 @@ const snapshot=JSON.stringify(locked);assert.equal(R.proposal(locked,'later'),nu
 assert.deepStrictEqual(R.proposal([{id:'walk',title:'Walk',start:600,end:630}], 'later'),{id:'walk',title:'Walk',start:630,end:660});
 assert.equal(R.freeGap([{start:600,end:630}]),630);
 // Ring trim: one working rest action replaces duplicate recovery prose.
-const emptyHtml=render(scoreDay([],'active'));assert(emptyHtml.includes('No rest today · Add a pool break?'));assert(!emptyHtml.includes('No recovery block'));
+const emptyHtml=render(scoreDay([],'active'));assert(emptyHtml.includes('No rest today · '));assert(emptyHtml.includes('>Add a pool break</button>'));assert(!emptyHtml.includes('Add a pool break?'));assert(!emptyHtml.includes('No recovery block'));
 console.log('PASS budget-fix morning sleep table, strict nudge boundaries, locked shift guard and contextual breakdown');
 
 // budget-fix: the day has one clickable summary; details and advice stay collapsed.
