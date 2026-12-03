@@ -2727,8 +2727,10 @@
             screenClusters(pinStops).forEach(function(c){
                 var pinText=c.label||String(c.rows[0]&&c.rows[0].number||'');
                 var popup=c.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
-                var mapW=leafletMap.getSize().x||280, inner=Math.max(140, Math.min(280, mapW-96));
-                L.marker([c.point.lat,c.point.lng],{title:'Stops '+pinText+': '+c.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((c.rows[0]&&c.rows[0].number||1)-1)%tilts.length])}).bindPopup(popup,{autoPan:true,autoPanPaddingTopLeft:[56,16],autoPanPaddingBottomRight:[16,16],maxWidth:inner,minWidth:inner}).addTo(pinLayer);
+                var mapSize=leafletMap.getSize();
+                var maxW=Math.min(280, Math.max(120, (mapSize.x||280)-110));
+                var maxH=Math.max(140, (mapSize.y||320)-104);
+                L.marker([c.point.lat,c.point.lng],{title:'Stops '+pinText+': '+c.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((c.rows[0]&&c.rows[0].number||1)-1)%tilts.length])}).bindPopup(popup,{autoPan:true,autoPanPaddingTopLeft:[48,12],autoPanPaddingBottomRight:[12,28],maxWidth:maxW,minWidth:maxW,maxHeight:maxH}).addTo(pinLayer);
             });
         }
         function drawMap(){
