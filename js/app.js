@@ -2678,9 +2678,7 @@
                 var nums=g.rows.map(function(r){return r.number;}).filter(Boolean);
                 var pinText=nums.join(' ')||String(g.number||'');
                 var label=g.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
-                var marker=L.marker([g.point.lat,g.point.lng],{title:'Stops '+pinText+': '+g.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((nums[0]||g.number||1)-1)%tilts.length])}).bindPopup(label,{autoPan:true,autoPanPaddingTopLeft:[52,12],autoPanPaddingBottomRight:[16,12],maxWidth:250,minWidth:210});
-                marker.on('popupopen',function(){var y=leafletMap.latLngToContainerPoint(marker.getLatLng()).y;if(y<150)leafletMap.panBy([0,y-170],{animate:false});});
-                marker.addTo(stopLayers);
+                L.marker([g.point.lat,g.point.lng],{title:'Stops '+pinText+': '+g.rows.map(function(r){return r.title;}).join(', '),icon:pinIcon(pinText,tilts[((nums[0]||g.number||1)-1)%tilts.length])}).bindPopup(label,{autoPan:true,autoPanPadding:[28,28],maxWidth:320,minWidth:260}).addTo(stopLayers);
             });
             leafletMap.invalidateSize();
             if(points.length)leafletMap.fitBounds(L.latLngBounds(points),{padding:[36,36],maxZoom:points.length===1?14:15});
