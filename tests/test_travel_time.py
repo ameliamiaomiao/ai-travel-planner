@@ -21,9 +21,9 @@ async def checks(browser):
         # Compact-cards batch adds the app shell (☰ menu, Start over, sign-in nudge).
         # v2 design (Nov 20, 2026) adds js/v2.js (theme, icons, motion).
         # Combined preview adds elements, city snapshots, and Gemini.
-        assert len(assets) == 37, len(assets)
+        assert len(assets) == 38, len(assets)
         for path in assets:
-            assert path.endswith('?v=trust-20261122'), path
+            assert path.endswith('?v=wuxing-play4-20261203'), path
             assert (await ctx.request.get('http://127.0.0.1:8817/' + path)).status == 200
         print('PASS versioned assets load with HTTP 200')
         await pg.get_by_test_id('demo-oahu').click()
