@@ -132,8 +132,13 @@ function matchItem(phrase,items){
  const scored=items.map(i=>{const title=String(i.title||'').toLowerCase(),hay=title+' '+String(i.category||'').toLowerCase(),tw=new Set(words(title));let s=0;
   want.forEach(w=>{if(tw.has(w)||(w.length>3&&title.includes(w)))s+=2;else if(w==='flight'&&(i.kind==='flight'||i.flight))s+=3;else if(SYN[w]&&SYN[w].test(hay))s+=1.5;else if(MEAL[w]&&i.kind==='meal'&&i.start!=null&&i.start>=MEAL[w][0]&&i.start<MEAL[w][1])s+=1.5;else if((w==='meal'||w==='food'||w==='restaurant')&&i.kind==='meal')s+=.5;});
   return {i,s};}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
- if(!scored.length||(scored[1]&&scored[1].s===scored[0].s))return null;
- return scored[0].i;
+ if(!scored.length)return null;
+ const top=scored.filter(x=>x.s===scored[0].s);
+ if(top.length===1)return top[0].i;
+ // "Diamond Head" ties with a longer stop that only mentions it. The stop that is named wins.
+ const lead=want.join(' ');
+ const named=top.filter(x=>String(x.i.title||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim().startsWith(lead));
+ return named.length===1?named[0].i:null;
 }
 const PARTS=[[/early morning|first thing|sunrise/,420],[/morning/,480],[/afternoon/,840],[/\bnoon\b|midday|lunch ?time/,720],[/sunset/,1020],[/evening/,1080],[/tonight|night/,1200]];
 const WD=['sun','mon','tue','wed','thu','fri','sat'];

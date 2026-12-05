@@ -1213,18 +1213,22 @@ function mount(root, ctx = {}) {
             start: best.start, end: best.start + duration, duration
         }};
     }
-    function timelineHTML(result, options) {
-        options = options || {};
+    function shownItems(items, on) {
         const days = sourcePlan().days || [];
-        const on = options.date || date;
         const edge = days.length && (on === days[0].date || on === days[days.length - 1].date);
         const travelOnly = item => item && (item.kind === 'flight' || item.kind === 'travel' || item.kind === 'stay' || item.flight || /check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(item.title || ''));
-        let items = result.items.slice();
-        if (edge) items = items.filter(travelOnly);
-        if (!items.some(isYoursStop)) {
-            const gap = yoursGap(items);
-            if (gap) items.splice(gap.at, 0, gap.item);
+        const list = (items || []).slice();
+        const shown = edge ? list.filter(travelOnly) : list;
+        if (!shown.some(isYoursStop)) {
+            const gap = yoursGap(shown);
+            if (gap) shown.splice(gap.at, 0, gap.item);
         }
+        return shown;
+    }
+    function timelineHTML(result, options) {
+        options = options || {};
+        const on = options.date || date;
+        let items = shownItems(result.items, on);
         let marked = false;
         const parts = [];
         const html = [];
@@ -1804,7 +1808,17 @@ function mount(root, ctx = {}) {
                     const start = op.start + shift; if (start < 360 || start + (moved.duration || 60) > 1380) continue;
                     if (blockedOn({...moved, preferred:start}, to, ruleContext())) continue;
                     moved.preferred = start; place(start);
-                    if (!clash()) { fitted = true; break; }
+                    if (!clash()) {
+                        // A flexible stop can sit on the asked time. Move it to after this stop so the two don't share a start.
+                        const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id);
+                        if (me && me.start != null) shown.filter(i => i.id !== me.id && !fixedStop(i) && i.start != null && i.end != null && me.start < i.end && me.end > i.start).forEach(other => {
+                            const raw = list.find(i => i.id === other.id); if (!raw) return;
+                            const from = list.indexOf(raw);
+                            raw.preferred = me.end;
+                            if (from >= 0 && from < list.indexOf(moved)) { list.splice(from, 1); list.splice(list.indexOf(moved) + 1, 0, raw); }
+                        });
+                        fitted = true; break;
+                    }
                     list.splice(list.indexOf(moved), 1);
                 }
                 if (!fitted) {
@@ -1824,7 +1838,7 @@ function mount(root, ctx = {}) {
             return {results:done, before};
         },
         restore: snapshot => { if (!snapshot) return; Object.keys(days).forEach(k => delete days[k]); Object.assign(days, clone(snapshot)); save(); render(); },
-        render, selectDay, renderPrint, root, openTime, timeInstances, draftItems: () => clone(draftItems()),
+        render, selectDay, renderPrint, root, openTime, timeInstances, withYours: shownItems, draftItems: () => clone(draftItems()),
         getDay: () => clone(current()),
         date: () => date,
         exportState: () => exportDays(days, flightTime),
@@ -1855,6 +1869,7 @@ window.DayBuilder = {convert,slotCandidates,estimateTravel,parseClock:parse,clos
     },
     print: on => active()?.renderPrint(on),
     schedule: () => active()?.schedule() || null,
+    withYours: (items, on) => active()?.withYours(items, on) || items,
     draftItems: () => active()?.draftItems() || [],
     shiftUnlocked: (on,id,start) => active()?.shiftUnlocked(on,id,start) || false,
     swapItem: (id, alternative) => active()?.swapItem(id, alternative),
