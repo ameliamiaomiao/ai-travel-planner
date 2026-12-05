@@ -2025,13 +2025,14 @@ html.reduce-motion .nav-panel{transition:none}
 .plan-title .origin-ask{margin-top:16px}
 .plan-title .trip-hotel-form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}.plan-title .trip-hotel-form[hidden]{display:none}.plan-title .trip-hotel-form label{display:grid;gap:4px;font-size:13px;flex:1 1 200px}
 .plan-title .plan-actions{margin-top:28px;flex-wrap:nowrap}
-.plan-links{display:flex;flex-wrap:nowrap;align-items:baseline;margin:12px 0 0;font-family:var(--font-ui);font-size:14px;line-height:1.45;color:var(--ink)}
+.plan-links{display:flex;flex-wrap:wrap;align-items:baseline;margin:12px 0 0;font-family:var(--font-ui);font-size:14px;line-height:1.45;color:var(--ink)}
+@media(max-width:349px){.plan-links{row-gap:6px}.plan-title .plan-links button.text-link{white-space:normal}}
 .plan-link-sep{color:var(--ink-2);padding:0 .35em}
 .plan-title .plan-links button.text-link{display:inline;width:auto;min-width:0;min-height:0;height:auto;margin:0;padding:2px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:500 14px/1.45 var(--font-ui);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);white-space:nowrap}
 .plan-title .plan-links button.text-link:hover,.plan-title .plan-links button.text-link:active{background:transparent;box-shadow:none;color:var(--ink);transform:none}
 @media(max-width:420px){.plan-title .plan-links,.plan-title .plan-links button.text-link{font-size:13px}}
 .day-head .rest-break,.wellness-rings .rest-break{display:block;margin:8px 0 2px;padding:0;border:0;background:none;box-shadow:none;font-family:var(--font-ui);font-size:14px;font-weight:400;line-height:1.45;color:var(--ink);white-space:nowrap;text-decoration:none}
-.db-root .rest-break button.rest-break-link,.day-head button.rest-break-link,.wellness-rings button.rest-break-link{display:inline;width:auto;min-width:0;min-height:0;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.db-root .rest-break button.rest-break-link,.day-head button.rest-break-link,.wellness-rings button.rest-break-link{display:inline;width:auto;min-width:0;min-height:44px;height:auto;margin:0;padding:12px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent);line-height:1.2}
 .db-root .rest-break button.rest-break-link:hover,.day-head button.rest-break-link:hover,.wellness-rings button.rest-break-link:hover,.db-root .rest-break button.rest-break-link:active,.day-head button.rest-break-link:active,.wellness-rings button.rest-break-link:active{background:transparent;box-shadow:none;color:inherit;transform:none}
 @media print{.plan-links{display:none!important}}
 .plan-more{position:relative;margin-left:auto;flex:none}
@@ -2234,6 +2235,7 @@ input[type=checkbox]:checked::after{clip-path:inset(0 0 0 0)}
 .nav-drawer nav button:hover{background:var(--accent-soft)}
 #toast{border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:var(--shadow-lift)}
 .site-footer{color:var(--ink-2)}
+body:has(.pick-screen) .site-footer{padding-bottom:calc(140px + env(safe-area-inset-bottom));position:relative;z-index:30}
 
 /* ---------- photography: warm grade ---------- */
 .photo img,.library-photo img,.hero-photo img,.community-media img{filter:saturate(.94) sepia(.05) contrast(1.02)}

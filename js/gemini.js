@@ -130,7 +130,7 @@ const words=s=>String(s||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s
 function matchItem(phrase,items){
  const want=words(phrase);if(!want.length)return null;
  const scored=items.map(i=>{const title=String(i.title||'').toLowerCase(),hay=title+' '+String(i.category||'').toLowerCase(),tw=new Set(words(title));let s=0;
-  want.forEach(w=>{if(tw.has(w)||(w.length>3&&title.includes(w)))s+=2;else if(SYN[w]&&SYN[w].test(hay))s+=1.5;else if(MEAL[w]&&i.kind==='meal'&&i.start!=null&&i.start>=MEAL[w][0]&&i.start<MEAL[w][1])s+=1.5;else if((w==='meal'||w==='food'||w==='restaurant')&&i.kind==='meal')s+=.5;});
+  want.forEach(w=>{if(tw.has(w)||(w.length>3&&title.includes(w)))s+=2;else if(w==='flight'&&(i.kind==='flight'||i.flight))s+=3;else if(SYN[w]&&SYN[w].test(hay))s+=1.5;else if(MEAL[w]&&i.kind==='meal'&&i.start!=null&&i.start>=MEAL[w][0]&&i.start<MEAL[w][1])s+=1.5;else if((w==='meal'||w==='food'||w==='restaurant')&&i.kind==='meal')s+=.5;});
   return {i,s};}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
  if(!scored.length||(scored[1]&&scored[1].s===scored[0].s))return null;
  return scored[0].i;
@@ -150,15 +150,15 @@ function target(spec,dates){
 }
 function localEdit(text,items,dates){
  const t=String(text||'').trim().toLowerCase().replace(/[.!?。！？]+$/,'').replace(/^(?:hey |ok |okay )?(?:please |can you |could you |let'?s |i want to |i'd like to )*/,'');
- const movable=items.filter(i=>!i.locked);
+ const pick=phrase=>{const i=matchItem(phrase,items);if(i&&i.locked)return {locked:i};return i;};
  let m=t.match(/^(?:remove|delete|drop|skip|cancel|take out|take off)\s+(.+?)(?:\s+(?:from|off)\s+(?:the\s+)?(?:plan|day|schedule|list).*)?$/);
- if(m){const i=matchItem(m[1],movable);return i?[{type:'remove',id:i.id}]:null;}
+ if(m){const i=pick(m[1]);if(i&&i.locked)return i;return i?[{type:'remove',id:i.id}]:null;}
  m=t.match(/^(?:move|push|shift|bump)\s+(.+?)\s+(?:by\s+)?(an?|half an|\d+)\s*(hours?|hrs?|h|minutes?|mins?)\s+(earlier|later)$/);
- if(m){const i=matchItem(m[1],movable);if(!i||i.start==null)return null;const hour=/^h/.test(m[3]),mins=m[2]==='half an'?30:/^an?$/.test(m[2])?(hour?60:1):+m[2]*(hour?60:1);return [{type:'move',id:i.id,date:i.date,start:Math.max(360,Math.min(1320,i.start+mins*(m[4]==='earlier'?-1:1)))}];}
+ if(m){const i=pick(m[1]);if(i&&i.locked)return i;if(!i||i.start==null)return null;const hour=/^h/.test(m[3]),mins=m[2]==='half an'?30:/^an?$/.test(m[2])?(hour?60:1):+m[2]*(hour?60:1);return [{type:'move',id:i.id,date:i.date,start:Math.max(360,Math.min(1320,i.start+mins*(m[4]==='earlier'?-1:1)))}];}
  m=t.match(/^(?:move|shift|put|push|bump|switch|change|reschedule|do|have)\s+(.+?)\s+(?:to|into|on|for|at|in)\s+(.+)$/);
  if(m){let phrase=m[1],spec=m[2];
   // "Move the hike to the morning on Friday": the target holds the day too.
-  const tg=target(spec,dates);const i=matchItem(phrase,movable);if(!i||!tg)return null;
+  const tg=target(spec,dates);const i=pick(phrase);if(i&&i.locked)return i;if(!i||!tg)return null;
   return [{type:'move',id:i.id,date:tg.date||i.date,start:tg.start!=null?tg.start:i.start}];}
  return null;
 }
@@ -181,7 +181,7 @@ function readEdit(raw,items,dates){
 }
 // Simple edits never need AI; anything else goes to AI when it is available.
 async function edit(text,items,dates){
- const local=localEdit(text,items,dates);if(local)return {ops:local,by:'local'};
+ const local=localEdit(text,items,dates);if(local&&local.locked)return {ops:[],by:'local',say:local.locked.title+' is locked'};if(local)return {ops:local,by:'local'};
  if(!available())return {ops:[],by:'none',say:status().line};
  const r=readEdit(await ask('edit',editPrompt(text,items,dates),EDIT_SCHEMA),items,dates);return Object.assign(r,{by:'ai'});
 }

@@ -17,7 +17,7 @@ ops=AI.localEdit('push the ranch an hour later',items,dates);assert.equal(ops[0]
 ops=AI.localEdit('move breakfast 30 minutes earlier',items,dates);assert.equal(ops[0].id,'leonards');assert.equal(ops[0].start,510);
 ops=AI.localEdit('Move Kualoa to day 4',items,dates);assert.equal(ops[0].date,'2026-11-28');assert.equal(ops[0].start,780);
 ops=AI.localEdit('remove the museum',items,dates);assert.deepEqual(JSON.parse(JSON.stringify(ops)),[{type:'remove',id:'bishop-museum'}]);
-assert.equal(AI.localEdit('move the flight to the morning',items,dates),null,'locked stops are never matched');
+assert.equal(AI.localEdit('move the flight to the morning',items,dates).locked.id,'arrival-flight','a locked stop is named, not swapped for another');
 assert.equal(AI.localEdit('make the trip more relaxing',items,dates),null,'free-form requests go to AI');
 assert.equal(AI.localEdit('move it somewhere nice',items,dates),null);
 assert.equal(AI.target('the evening',dates).start,1080);assert.equal(AI.target('the afternoon',dates).start,840);assert.equal(AI.target('noon',dates).start,720);assert.equal(AI.target('Sat',dates).date,'2026-11-28');assert.equal(AI.target('14:15',dates).start,855);

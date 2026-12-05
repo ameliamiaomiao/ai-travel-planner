@@ -80,7 +80,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
  A.rows[0].tombstones={x9:1};A.rows[0].builder.days['2026-12-01'].items.push({id:'x9',title:'Deleted dinner',custom:true});A.rows[0].updatedAt=4;A.c.write(A.rows);await tick(450);
  assert(!JSON.stringify(mock.dump()['trips/'+gid].trip.builder).includes('x9'),'tombstoned item filtered from push');assert.equal(mock.dump()['trips/'+gid].trip.tombstones.x9,1);
  // A member leaving (deleting the shared trip on their side) stops listening and doesn't rejoin on reload.
- B.c.remove('t2');assert.deepEqual(B.c.groups().map(g=>g.id),[gid]);assert(JSON.parse(B.storage.getItem('gonow:left:alex')).includes(gid2));
+ await B.c.remove('t2');assert.deepEqual(B.c.groups().map(g=>g.id),[gid]);assert(JSON.parse(B.storage.getItem('gonow:left:alex')).includes(gid2));
 
  // 4) Retry queue + status: offline writes are kept and sent once when back.
  const statuses=[];const F=account('fay','Fay',[{id:'f',title:'Oslo',updatedAt:1}],{});F.storage.setItem('gonow:sync:fay','yes');await F.c.load();await tick(450);
@@ -98,6 +98,14 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
  assert(B.c.groups().some(g=>g.id===gid),'rejoin restores the group');
  assert(mock.dump()['trips/'+gid].memberIds.includes('alex'),'member is on the trip again');
  assert(beforeLeave.includes('alex'));
+ down=true;assert.equal(await B.c.leave(gid),false,'a failed server write does not leave');assert(B.c.groups().some(g=>g.id===gid),'member stays in the group');down=false;
+ const Rae=account('rae','Rae',[{id:'back',title:'Back',updatedAt:1}]);Rae.storage.setItem('gonow:sync:rae','yes');await Rae.c.load();await tick(450);
+ Rae.rows.splice(0,1);Rae.c.remove('back');Rae.c.write(Rae.rows);await tick(450);
+ assert.equal(mock.dump()['users/rae/trips/back'].deleted,true);
+ await Rae.c.revive('back');assert.equal(mock.dump()['users/rae/trips/back'].deleted,false,'rejoin clears the account deleted flag');
+ assert.equal(JSON.parse(Rae.storage.getItem('gonow:tombstones')||'{}').back,undefined);
+ assert.equal(Cloud.junkChange(null),true);assert.equal(Cloud.junkChange('nope'),true);assert.equal(Cloud.junkChange({time:'4:00 PM'}),true);assert.equal(Cloud.junkChange({cid:'abc123',time:'4:00 PM'}),false);
+ Rae.c.dispose();
  // A rejected write (rules) is dropped and reported, not retried forever.
  const deny=Object.assign({},asUser({uid:'alex',displayName:'Alex'}),{updateDoc:()=>Promise.reject(Object.assign(Error('Missing or insufficient permissions'),{code:'permission-denied'}))});
  const G=Cloud.create({sdk:deny,storage:B.storage,local:()=>[],activeTrip:()=>'t1',emit:(...e)=>statuses.push(e)});await G.load();await tick(5);await G.vote('cafe');assert.equal(G.status,'failed');assert.equal(G.pending(),0);assert(statuses.some(e=>e[0]==='rejected'));G.dispose();

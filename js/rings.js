@@ -34,7 +34,7 @@
       if(!w&&/photos/i.test(i.title||'')&&!/walk|stroll|wander|on foot/i.test(i.title||''))return;
       // Incidental walking in a photo/tour description is not a planned movement block.
       if(!w && /photos|shopping|safari|truck|tour|free time/i.test(i.title||'') && !/walk|stroll|wander|on foot|hik|swim|surf|cycl|bike|yoga|pilates|run|jog/i.test(text) && !/pool.*downtime|beach.*downtime/.test(text))return;
-      const type=w?w.type:/pool.*downtime|beach.*downtime/.test(text)?'downtime':/\b(?:spa|massage|stretch(?:ing)?|meditation|breathwork|nap|sauna)\b/.test(text)?'recovery':/steep.*hik|tempo.*run|interval.*run|\b(?:strength|gym|weights)\b/.test(text)?'vigorous':/\b(?:walk(?:ing)?|stroll(?:ing)?|wander(?:ing)?|on foot)\b/.test(text)?'walk':/\b(?:hike|hiking|swim(?:ming)?|surf(?:ing)?|cycle|cycling|bike|biking|class|yoga|pilates|run(?:ning)?|jog(?:ging)?)\b/.test(text)?'movement':null;
+      const type=w?w.type:/pool.*downtime|beach.*downtime/.test(text)?'downtime':/\b(?:spa|massage|stretch(?:ing)?|meditation|breathwork|nap|sauna)\b/.test(text)?'recovery':/steep.*hik|tempo.*run|interval.*run|\b(?:strength|gym|weights)\b/.test(text)?'vigorous':/\b(?:walk(?:ing)?|stroll(?:ing)?|wander(?:ing)?|on foot)\b/.test(text)?'walk':/\b(?:hike|hiking|swim(?:ming)?|surf(?:ing)?|cycle|cycling|bike|biking|class|yoga|pilates|run(?:ning)?|jog(?:ging)?)\b/.test(text)?'movement':(i.kind==='rest'?'downtime':null);
       if(!type)return;
       const recovery=['downtime','recovery','spa','massage','stretch','meditation','breathwork','nap','sauna'].includes(type);
       const weight=recovery?1:w&&Number.isFinite(w.weight)?w.weight:type==='walk'?.5:type==='vigorous'?1.5:1;

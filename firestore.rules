@@ -9,7 +9,9 @@ service cloud.firestore {
   match /users/{uid}/trips/{tripId} {
    allow read, create: if signed() && request.auth.uid == uid;
    allow update: if signed() && request.auth.uid == uid
-     && (resource.data.get('deleted', false) != true || request.resource.data.get('deleted', false) == true);
+     && (resource.data.get('deleted', false) != true
+       || request.resource.data.get('deleted', false) == true
+       || (request.resource.data.get('deleted', false) == false && request.resource.data.get('revived', false) == true && request.resource.data.id == tripId));
    allow delete: if false;
   }
   match /invites/{inviteId} {

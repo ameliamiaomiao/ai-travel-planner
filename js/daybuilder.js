@@ -837,8 +837,8 @@ function mount(root, ctx = {}) {
         const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>Needs a time</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
         const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
         const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
-        const menuLabels = {handle: 'Drag to reorder', up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
-        const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
+        const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
+        const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
             (_, start, action, icon, end) => start + icon + '<span>' + menuLabels[action] + '</span>' + end);
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
         const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
@@ -1190,11 +1190,21 @@ function mount(root, ctx = {}) {
                 if (end - start >= 30) best = {at, start, room: end - start, score: 0};
             }
         }
-        if (!best) {
-            const at = items.findIndex(item => item.flight || item.kind === 'flight' || item.textTime);
-            best = {at: at < 0 ? items.length : at, start: 13 * 60, room: 75, score: 0};
+        if (!best) return null;
+        let ready = 0, leave = 24 * 60;
+        items.forEach(item => {
+            const title = String(item.title || '');
+            if ((item.kind === 'flight' || item.flight || /land at|arriv/i.test(title)) && item.end != null && /land|arriv|\bhnl\b/i.test(title)) ready = Math.max(ready, item.end);
+            if (/check[- ]?in/i.test(title) && item.end != null) ready = Math.max(ready, item.end);
+            if (item.start != null && /depart|airport|check[- ]?out/i.test(title)) leave = Math.min(leave, item.start);
+        });
+        if (best.start < ready) {
+            const shift = ready - best.start;
+            if (best.room - shift < 20) return null;
+            best = {at: best.at, start: ready, room: best.room - shift, score: best.score};
         }
         const duration = Math.max(20, Math.min(75, best.room));
+        if (best.start + duration > leave) return null;
         const afternoon = best.start >= 12 * 60 && best.start < 17 * 60;
         const title = best.room >= 45 && afternoon ? 'Afternoon by the pool' : (best.room < 40 ? 'A quiet stretch' : 'A quiet hour');
         return {at: best.at, item: {
@@ -1204,7 +1214,13 @@ function mount(root, ctx = {}) {
         }};
     }
     function timelineHTML(result, options) {
-        const items = result.items.slice();
+        options = options || {};
+        const days = sourcePlan().days || [];
+        const on = options.date || date;
+        const edge = days.length && (on === days[0].date || on === days[days.length - 1].date);
+        const travelOnly = item => item && (item.kind === 'flight' || item.kind === 'travel' || item.kind === 'stay' || item.flight || /check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(item.title || ''));
+        let items = result.items.slice();
+        if (edge) items = items.filter(travelOnly);
         if (!items.some(isYoursStop)) {
             const gap = yoursGap(items);
             if (gap) items.splice(gap.at, 0, gap.item);
@@ -1214,7 +1230,11 @@ function mount(root, ctx = {}) {
         const html = [];
         const flush = () => { while (parts.length) html.push(legHTML([parts.shift()])); };
         items.forEach(i => {
-            if (i.walkBack) parts.push({short: 'Walk · 10 min', detail: 'Walk ~10 min'});
+            if (i.walkBack) {
+                const when = i.walkBack.depart != null && i.walkBack.arrive != null ? range(i.walkBack.depart, i.walkBack.arrive) : '';
+                const where = 'Kahala palms to your hotel';
+                parts.push(when || where ? {short: 'Walk · 10 min', detail: [where, when].filter(Boolean).join(' · ')} : {short: 'Walk · 10 min'});
+            }
             if (i.travel && i.travel.label) {
                 const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
                 const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
@@ -1252,7 +1272,7 @@ function mount(root, ctx = {}) {
             : inner;
         content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
-            ${card(`<div class="day-primary-actions"><button type="button" data-testid="day-reset" data-db-action="reset">Reset to suggested</button><button type="button" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button></div>
+            ${card(`<div class="day-primary-actions"><button type="button" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button></div>
             ${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}
             <div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
@@ -1474,7 +1494,7 @@ function mount(root, ctx = {}) {
             openOwn();
         } else if (action === 'reset' || action === 'reset-cancel') {
             resetOpen = action === 'reset'; render();
-            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-reset')+']').focus();
+            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-add-own')+']')?.focus();
         } else if (action === 'reset-confirm') {
             const kept=current().items.filter(i=>i.locked || i.booked || i.fixedBooking);
             const suggested=buildSuggested(date);
@@ -1482,7 +1502,7 @@ function mount(root, ctx = {}) {
             suggested.items=suggested.items.filter(i=>!ids.has(i.id));
             kept.forEach(i=>{const at=suggested.items.findIndex(v=>(v.preferred ?? 1440)>(i.preferred ?? 1440));suggested.items.splice(at<0?suggested.items.length:at,0,i);});
             days[date]=suggested; picked=null; resetOpen=false; save(); render();
-            root.querySelector('[data-testid=day-reset]').focus(); announce('Reset to suggested.');
+            root.querySelector('[data-testid=day-add-own]')?.focus(); announce('Reset to suggested.');
         } else if (action === 'delete') {
             let nextRow = row.nextElementSibling;
             while (nextRow && !nextRow.dataset.dbId) nextRow = nextRow.nextElementSibling;
@@ -1776,7 +1796,8 @@ function mount(root, ctx = {}) {
                 ensure(f.on)[f.zone].splice(f.at, 1);
                 const list = ensure(to).items, place = start => { const at = list.findIndex(i => (i.preferred ?? Infinity) > start); list.splice(at < 0 ? list.length : at, 0, moved); };
                 // Never stack two stops: try the asked time, then the nearest free time within 3 hours.
-                const clash = () => { const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id); return !me || me.start == null || shown.some(i => i.id !== moved.id && i.start != null && i.end != null && me.start < i.end && me.end > i.start); };
+                const fixedStop = i => !!(i.locked || i.booked || i.manualTime);
+                const clash = () => { const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id); return !me || me.start == null || shown.some(i => i.id !== moved.id && fixedStop(i) && i.start != null && i.end != null && me.start < i.end && me.end > i.start); };
                 const tries = [0]; for (let n = 15; n <= 180; n += 15) tries.push(n, -n);
                 let fitted = false;
                 for (const shift of tries) {
