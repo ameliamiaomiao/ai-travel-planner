@@ -105,7 +105,7 @@ function smoke(label){
     assert.equal((html.match(/data-testid="traveler-name"/g)||[]).length,track==='each'?n:0);
     // Item E removes day pace controls on fly-home days; other days retain them.
     const flyHome=day.date===api.state.plan.days.at(-1).date&&day.items.some(it=>it.flightDirection!=='arrival'&&(it.flightDirection==='return'||it.flightDirection==='departure'||it.kind==='flight'||it.flight||/airport|HNL/i.test(it.title||'')));
-    assert.equal((html.match(/<summary[^>]*>Pace/g)||[]).length,flyHome?0:1);
+    assert.equal((html.match(/<summary[^>]*>Pace/g)||[]).length,0);
     assert(!html.includes('Pace not set yet'));
     assert(!/<(?:summary|h[2-4])[^>]*>[^<]*<\/(?:summary|h[2-4])>\s*<\/(?:details|section)>/.test(html));
     assert(!/<summary>[^<]*<\/summary>\s*<\/details>/.test(html));

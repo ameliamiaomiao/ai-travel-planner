@@ -94,6 +94,12 @@ ctx.editingPicks=null;ctx.readTrips=()=>[];ctx.pickCatalog=()=>c;ctx.ITEM_PHOTOS
 appFunction('checkoutPicks','pickScreen');ctx.checkoutPicks();
 const pickedPlan=ctx.state.plan;
 assert.equal(pickedPlan.id,'oahu-picks-2026-11-25');ctx.checkoutPicks();assert.equal(ctx.state.plan.id,pickedPlan.id);
+ctx.readTrips=()=>[{id:'other-honolulu',planId:'oahu-picks-2026-11-25',plan:{id:'oahu-picks-2026-11-25'}}];
+ctx.state.tripId='second-honolulu';ctx.checkoutPicks();
+assert(ctx.state.plan.id.startsWith('oahu-picks-2026-11-25-')&&ctx.state.plan.id!=='oahu-picks-2026-11-25','a second trip to the same place and dates gets its own plan id');
+const secondId=ctx.state.plan.id;ctx.writeTrips=()=>{};ctx.readTrips=()=>[{id:'second-honolulu',planId:secondId,plan:{id:secondId}},{id:'other-honolulu',planId:'oahu-picks-2026-11-25',plan:{id:'oahu-picks-2026-11-25'}}];
+ctx.checkoutPicks();assert.equal(ctx.state.plan.id,secondId,'rebuilding the same trip keeps its plan id');
+ctx.readTrips=()=>[];ctx.state.tripId=null;ctx.state.plan=pickedPlan;
 assert(ctx.isOahuPlan(pickedPlan));assert(ctx.isOahuPlan(ctx.OAHU_SAMPLE));
 assert(!ctx.isPickPlan(ctx.OAHU_SAMPLE));assert(ctx.isPickPlan(pickedPlan));
 assert(!ctx.isOahuPlan({id:'tokyo-picks-2026-11-25',destinationId:'tokyo'}));

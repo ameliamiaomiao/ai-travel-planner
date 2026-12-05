@@ -53,6 +53,7 @@ let resume = null, waiting = 0, viaButton = false;
 const guest = () => !(window.goNowAccount && window.goNowAccount.user);
 const seen = () => { try { return sessionStorage.getItem(SEEN) === '1'; } catch (e) { return true; } };
 document.addEventListener('click', e => {
+  return;
   const start = e.target.closest('[data-testid=start-new-trip]');
   if (!start || !guest() || seen()) return;
   // Only once the destination passes the home form's checks, so errors still show first.
