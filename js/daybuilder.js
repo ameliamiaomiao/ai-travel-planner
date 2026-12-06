@@ -215,10 +215,11 @@ function buildSuggested(date) {
         if (item.kind === 'travel' && items[index + 1]) {
             item.to = items[index + 1].place;
             const minutes = (day.items[index].travelToNext || day.items[index].desc).match(/(\d+)(?:[–-](\d+))? min/);
-            if (minutes) item.duration = +(minutes[2] || minutes[1]);
+            // One figure for the ride. A range such as 25–35 min uses the middle, so it is not also padded by a connector.
+            if (minutes) item.duration = minutes[2] ? Math.round(((+minutes[1] + +minutes[2]) / 2) / 5) * 5 : +minutes[1];
         }
     });
-    if (date === '2026-11-26') {
+    if (date === '2026-11-26' && items.length > 12) {
         // Morning source ranges use the upper end, except the documented 2 PM return.
         const morningDurations = [15, 90, 20, 70, 15, 150, 60];
         items.forEach((item, index) => {
@@ -247,7 +248,7 @@ function buildSuggested(date) {
         items[items.findIndex(i => i.id === 'lamer')].prepBlock = items.find(i => i.kind === 'prep');
         items = items.filter(i => i.kind !== 'prep');
     }
-    if (date === '2026-11-27') {
+    if (date === '2026-11-27' && items.length >= 9) {
         // Dive, Ala Moana, hotel prep, then the locked 6:00–8:00 PM Senia booking.
         const [ride, dive, lunch, shop, toHotel, prep, toDinner, dinner, home] = items;
         [[ride, 30], [dive, 180], [lunch, 40], [shop, 175]].forEach(([item, minutes]) => { item.duration = minutes; });
@@ -266,10 +267,13 @@ function buildSuggested(date) {
         items = [ride, dive, lunch, shop, toHotel, dinner, home];
     }
 
-    if (!day.flightsEdited && date === '2026-11-25' && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:'Add flight time', preferred:null, detail:'Sample arrival: 5:30 PM — add your actual flight time.'});
+    const planDays = sourcePlan().days || [];
+    const firstDate = planDays[0] && planDays[0].date;
+    const lastDate = planDays.length ? planDays[planDays.length - 1].date : '';
+    if (!day.flightsEdited && date === firstDate && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:'Add flight time', preferred:null, detail:'Sample arrival: 5:30 PM — add your actual flight time.'});
 
-    // The flight remains an unknown-time anchor until the traveler supplies a time.
-    if (!day.flightsEdited && date === '2026-11-29') items.filter(item => /flight|HNL/i.test(item.title)).slice(-1).forEach(item => {
+    // The return flight stays on whatever day is now the last day, not a fixed calendar date.
+    if (!day.flightsEdited && date === lastDate && date !== firstDate) items.filter(item => /flight|HNL/i.test(item.title)).slice(-1).forEach(item => {
         item.locked = true;
         item.title = 'Flight (add your time)';
         item.flight = true;
@@ -381,6 +385,8 @@ function reflow(day, ctx = {}) {
         if (previous?.walkNext && previous.place === item.place) travel = {minutes: 5, label: 'Walk ~5 min'};
         // A ride booked from where you already are needs no connector.
         if (item.pickup && previous && (previous.to || previous.place) === item.place) travel = {minutes: 0, label: ''};
+        // The ride item is the trip. A second connector in front of it counts the same drive twice.
+        if (item.kind === 'travel') travel = {minutes: 0, label: ''};
         const earliest = Math.max(previous ? previous.end + travel.minutes + (item.walkBack ? 10 : 0) : 0, boundary&&day.date===first&&!['flight','travel'].includes(item.kind)?fw.arrivalStart:0);
         item.start = (item.manualTime || item.locked) && item.preferred !== null ? item.preferred : Math.max(earliest, item.preferred ?? (previous ? 0 : 540));
         if (item.flex && !item.locked && !item.manualTime) {
@@ -813,7 +819,7 @@ function mount(root, ctx = {}) {
         const flightDirection=i.flightDirection||(i.flight?(on===sourcePlan().days[0].date?'arrival':'return'):null);
         const flightEdit= !tray&&!print&&(flightDirection||(i.id==='pick-airport'&&!sourcePlan().days.find(d=>d.date===on)?.items.some(i=>i.kind==='flight')));
         const cardFlightTime = on === '2026-11-25' ? (i.manualTime && i.preferred != null ? clock(i.preferred) : '') : flightTime;
-        const transportType = i.flight || /flight|land at|airport/i.test(i.title) ? 'plane' : /shuttle/i.test(i.title) ? 'shuttle' : /bus/i.test(i.title) ? 'bus' : 'car';
+        const transportType = i.flight || /flight|land at|airport/i.test(i.title) ? 'plane' : /\b(uber|lyft|taxi|rideshare)\b/i.test(i.title) ? 'car' : /\bshuttle\b/i.test(i.title) ? 'shuttle' : /bus/i.test(i.title) ? 'bus' : 'car';
         const paths = {plane:'M2 13l8-3V3l2-1 2 1v7l8 3v2l-8-1v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 1Z',car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3'};
         const transportIcon = `<svg class="transport-icon" data-transport-icon="${transportType}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${paths[transportType]}"/></svg>`;
         const hhmm = n => String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
@@ -1151,7 +1157,8 @@ function mount(root, ctx = {}) {
     function connectorBit(item) {
         const title = String(item.title || '').replace(/\s+/g, ' ').trim();
         const minutes = item.start != null && item.end != null && item.end > item.start ? Math.round(item.end - item.start) : null;
-        const mode = /shuttle/i.test(title) ? 'Shuttle' : /\bbus\b/i.test(title) ? 'Bus' : /\bwalk\b/i.test(title) ? 'Walk' : /\blyft\b/i.test(title) ? 'Lyft' : /\btaxi\b/i.test(title) ? 'Taxi' : 'Uber';
+        // "Uber to the Kualoa shuttle stop" is an Uber. Shuttle wins only when the ride itself is a shuttle.
+        const mode = /\b(uber|lyft|taxi|rideshare)\b/i.test(title) ? (/lyft/i.test(title) ? 'Lyft' : /taxi/i.test(title) ? 'Taxi' : 'Uber') : /\bshuttle\b/i.test(title) ? 'Shuttle' : /\bbus\b/i.test(title) ? 'Bus' : /\bwalk\b/i.test(title) ? 'Walk' : 'Uber';
         const when = item.textTime && item.textTime !== 'Add flight time' ? item.textTime : (item.start != null && item.end != null ? range(item.start, item.end) : '');
         const place = title.replace(/^(uber reserve|uber|lyft|taxi|rideshare|free kahala shuttle|shuttle|walk|bus)\b[:\s–-]*/i, '').replace(/^(from|to)\s+/i, '').trim();
         return {short: minutes ? mode + ' · ' + minutes + ' min' : (shortHop(title) || mode), detail: [place, when].filter(Boolean).join(' · '), icon: legIconName(item)};
@@ -1168,27 +1175,29 @@ function mount(root, ctx = {}) {
         const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(detail)}</p>`).join('')}</div>` : '';
         return `<div class="db-leg-wrap" data-testid="db-leg-wrap"><div class="db-leg" data-testid="db-leg">${line}</div>${more}</div>`;
     }
+    function atHotel(name) {
+        const place = String(name || '');
+        if (!place) return false;
+        if (place === HOTEL || (stayOverride && place === stayOverride)) return true;
+        return /^(?:kahala|your stay|your hotel)\b/i.test(place);
+    }
     function yoursGap(items) {
         let best = null;
         for (let i = 0; i < items.length - 1; i++) {
             const a = items[i], b = items[i + 1];
             if (a.end == null || b.start == null || a.end < 6 * 60) continue;
+            // Only a gap spent at the hotel. Time in Kailua or Waikiki is not Yours.
+            const here = a.kind === 'travel' ? (a.to || a.place) : a.place;
+            if (!atHotel(here)) continue;
             const travel = b.travel && b.travel.minutes || 0;
             const start = a.end;
+            // A departure leg that begins as this stop ends leaves no free time.
+            if (b.travel && b.travel.depart != null && b.travel.depart <= start) continue;
             const room = b.start - travel - start;
             if (room < 20) continue;
             const afternoon = start >= 12 * 60 && start < 17 * 60;
             const score = room + (afternoon ? 180 : 0);
             if (!best || score > best.score) best = {at: i + 1, start, room, score};
-        }
-        if (!best) {
-            const at = items.findIndex(item => item.start != null && item.start >= 14 * 60 && !isConnector(item));
-            if (at >= 0) {
-                const item = items[at], travel = item.travel && item.travel.minutes || 0;
-                const end = item.start - Math.max(20, travel);
-                const start = Math.max(12 * 60, end - 75);
-                if (end - start >= 30) best = {at, start, room: end - start, score: 0};
-            }
         }
         if (!best) return null;
         let ready = 0, leave = 24 * 60;
@@ -1217,8 +1226,9 @@ function mount(root, ctx = {}) {
         const days = sourcePlan().days || [];
         const edge = days.length && (on === days[0].date || on === days[days.length - 1].date);
         const travelOnly = item => item && (item.kind === 'flight' || item.kind === 'travel' || item.kind === 'stay' || item.flight || /check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(item.title || ''));
+        const added = item => !!(item && (item.custom || /^instance-/.test(String(item.id || ''))));
         const list = (items || []).slice();
-        const shown = edge ? list.filter(travelOnly) : list;
+        const shown = edge ? list.filter(item => travelOnly(item) || added(item)) : list;
         if (!shown.some(isYoursStop)) {
             const gap = yoursGap(shown);
             if (gap) shown.splice(gap.at, 0, gap.item);
@@ -1229,7 +1239,7 @@ function mount(root, ctx = {}) {
         options = options || {};
         const on = options.date || date;
         let items = shownItems(result.items, on);
-        let marked = false;
+        let marked = false, prevShown = null;
         const parts = [];
         const html = [];
         const flush = () => { while (parts.length) html.push(legHTML([parts.shift()])); };
@@ -1239,12 +1249,15 @@ function mount(root, ctx = {}) {
                 const where = 'Kahala palms to your hotel';
                 parts.push(when || where ? {short: 'Walk · 10 min', detail: [where, when].filter(Boolean).join(' · ')} : {short: 'Walk · 10 min'});
             }
-            if (i.travel && i.travel.label) {
+            // A connector parked after an untimed flight has nothing visible to leave from.
+            const parked = i.travel && prevShown && prevShown.start == null;
+            if (i.travel && i.travel.label && !parked) {
                 const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
                 const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
                 parts.push({short: shortHop(i.travel.label), detail: [i.travel.label, i.place || '', when].filter(Boolean).join(' · '), icon: hopIcon});
             }
-            if (isConnector(i)) { parts.push(connectorBit(i)); return; }
+            if (isConnector(i)) { parts.push(connectorBit(i)); prevShown = i; return; }
+            prevShown = i;
             flush();
             const yours = !marked && isYoursStop(i);
             if (yours) marked = true;

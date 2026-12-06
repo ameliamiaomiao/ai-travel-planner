@@ -2028,8 +2028,10 @@ html.reduce-motion .nav-panel{transition:none}
 .plan-links{display:flex;flex-wrap:wrap;align-items:baseline;margin:12px 0 0;font-family:var(--font-ui);font-size:14px;line-height:1.45;color:var(--ink)}
 @media(max-width:349px){.plan-links{row-gap:6px}.plan-title .plan-links button.text-link{white-space:normal}}
 .plan-link-sep{color:var(--ink-2);padding:0 .35em}
-.plan-title .plan-links button.text-link{display:inline;width:auto;min-width:0;min-height:0;height:auto;margin:0;padding:2px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:500 14px/1.45 var(--font-ui);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);white-space:nowrap}
-.plan-title .plan-links button.text-link:hover,.plan-title .plan-links button.text-link:active{background:transparent;box-shadow:none;color:var(--ink);transform:none}
+.plan-title .plan-links button.text-link,.plan-title .plan-meta button.text-link,.plan-title .plan-stay button.text-link{display:inline;width:auto;min-width:0;min-height:0;height:auto;margin:0;padding:2px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:500 14px/1.45 var(--font-ui);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);white-space:nowrap}
+.plan-title .plan-links button.text-link:hover,.plan-title .plan-links button.text-link:active,.plan-title .plan-meta button.text-link:hover,.plan-title .plan-meta button.text-link:active,.plan-title .plan-stay button.text-link:hover,.plan-title .plan-stay button.text-link:active{background:transparent;box-shadow:none;color:var(--ink);transform:none}
+.plan-title .plan-stay{flex-wrap:nowrap;align-items:center;min-width:0;white-space:nowrap;overflow:hidden}
+.plan-title .plan-stay button.text-link{overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0;flex:1 1 auto}
 @media(max-width:420px){.plan-title .plan-links,.plan-title .plan-links button.text-link{font-size:13px}}
 .day-head .rest-break,.wellness-rings .rest-break{display:block;margin:8px 0 2px;padding:0;border:0;background:none;box-shadow:none;font-family:var(--font-ui);font-size:14px;font-weight:400;line-height:1.45;color:var(--ink);white-space:nowrap;text-decoration:none}
 .db-root .rest-break button.rest-break-link,.day-head button.rest-break-link,.wellness-rings button.rest-break-link{display:inline;width:auto;min-width:0;min-height:44px;height:auto;margin:0;padding:12px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent);line-height:1.2}
@@ -2210,7 +2212,7 @@ input[type=checkbox]:checked::after{clip-path:inset(0 0 0 0)}
 .db-pair.is-open>.db-activity,.db-pair.is-open .db-detail{background:var(--surface);color:var(--ink)}
 .db-pair.is-open button{color:var(--ink)}
 .db-pair.is-open a{color:var(--accent-text)}
-@media (prefers-reduced-motion:no-preference){.db-pair{transition:background-color 600ms ease,box-shadow 600ms ease,color 600ms ease}}
+@media (prefers-reduced-motion:no-preference){.db-pair{transition:background-color 600ms ease,box-shadow 600ms ease,color 600ms ease}.db-pair .db-activity strong,.db-pair .db-expand,.db-pair .db-time,.db-pair .db-meta{transition:color 600ms ease}}
 
 /* legacy plan view icons: line icons instead of emoji */
 .item::before{content:'';display:none}

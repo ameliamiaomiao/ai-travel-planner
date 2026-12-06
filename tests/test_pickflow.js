@@ -61,7 +61,7 @@ assert.equal(ctx.PickScheduler.reason(c.restaurants.find(i=>i.id==='senia'),{sta
 const app=fs.readFileSync('js/app.js','utf8'),db=fs.readFileSync('js/daybuilder.js','utf8');
 assert(app.includes('No, pick places now')&&app.includes('Choose activities and food next.')&&app.includes("btn('Pick places →', 'fork-no'"));
 assert(app.includes('!a.personal&&!(a.picks&&a.picks.initialized)'));
-assert(app.includes("(d.theme?'<p>'"));
+assert(app.includes('daySubtitle(d,ringItems)')&&app.includes("function daySubtitle"));
 assert(app.includes('canSwap=!i.reservation&&PickScheduler.swap'));
 assert(!db.includes("${canLock ? lockChip : ''}"));
 console.log('PASS unique credited photos, count/duration copy, fork, pick themes, movement, single lock and unfit reasons/actions');

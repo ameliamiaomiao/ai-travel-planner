@@ -170,7 +170,7 @@
     }
     // One quiet hotel line; booking/editing the hotel lives in the ⋯ More sheet.
     function stayLine(p){var local=state.answers.mode==='local',unsure=!local&&state.answers.stayUnsure,find=!local&&(!state.answers.stay||state.answers.stayUnsure)?' · '+partnerLink('booking','',false,'Find a hotel','find-hotel'):'';var name=unsure?'':(state.shared?esc(p.stay):'<button type="button" class="text-link" data-testid="stay-edit">'+esc(p.stay)+'</button>');return '<p class="plan-stay">'+icon('hotel')+' '+(unsure?'<span data-testid="stay-later-note">Planning around '+esc(window.GoNowJetlag.center(Engine.matchDestination(state.answers.destination)))+' for now</span>':'Staying: '+name)+find+'</p>';}
-    function hotelForm(){if(state.answers.mode==='local')return '';return '<form class="trip-hotel-form" data-testid="trip-hotel-form" hidden><label>Hotel name<input data-testid="trip-hotel-name" value="'+esc(state.answers.stay)+'" required></label><button data-testid="trip-hotel-save">Save</button></form>';}
+    function hotelForm(){if(state.answers.mode==='local')return '';return '<form class="trip-hotel-form" data-testid="trip-hotel-form" hidden><label>Hotel name<input data-testid="trip-hotel-name" value="'+esc(state.answers.stay)+'" required></label><button data-testid="trip-hotel-save">Save</button><button type="button" data-testid="trip-hotel-cancel">Cancel</button></form>';}
     function hotelControls(){if(state.answers.mode==='local')return '';return '<button type="button" data-testid="trip-add-hotel">'+(state.answers.stayUnsure||!state.answers.stay?'Add your hotel':'Edit your hotel')+'</button>';}
     // Secondary trip actions, one tap away: Edit picks (added by bindPlanPrep), answers, edits, tracking, hotel.
     // One primary action: Confirm plan on a draft, Trip prep once confirmed (none on a shared read-only view).
@@ -195,9 +195,52 @@
         planMoreCleanup=function(){document.removeEventListener('click',outside);document.removeEventListener('keydown',keys,true);};
     }
     function applyStay(){var name=state.answers.stayUnsure||!state.answers.stay?window.GoNowJetlag.center(Engine.matchDestination(state.answers.destination)):state.answers.stay;var old=state.plan.stay;state.plan.stay=name;window.DayBuilder.setStay(name);state.plan.days.forEach(function(d){if(!mergedPlan())d.items=window.DayBuilder.replanStay(d.items,old,name);d.items.forEach(function(it,i){['place','from','to','desc','title'].forEach(function(k){if(typeof it[k]==='string'&&old)it[k]=it[k].split(old).join(name);});if(it.kind==='stay')it.desc=name;if(i<d.items.length-1){var next=d.items[i+1];it.travelToNext='approx. '+window.DayBuilder.commuteMinutes(it.place||name,next.place||next.title)+' min from '+(it.kind==='stay'?name:it.place||it.title)+' — confirm route';}});});}
-    function bindHotel(){on('track-toggle',function(){state.answers.track=eachPerson()?'together':'each';checkinSelected={};save();rememberTrip();render();});on('stay-edit',function(){var form=get('trip-hotel-form');if(!form)return;form.hidden=false;get('trip-hotel-name').focus();});on('trip-length',function(){var form=get('trip-length-form');if(form)form.hidden=!form.hidden;});var lengthForm=get('trip-length-form');if(lengthForm)lengthForm.onsubmit=function(e){e.preventDefault();resizeTrip(lengthForm.start.value,lengthForm.end.value);};var form=get('trip-hotel-form');if(form)form.onsubmit=function(e){e.preventDefault();var name=get('trip-hotel-name').value.trim();if(!name)return;state.answers.stay=name;state.answers.stayUnsure=false;state.answers.hotelEdited=true;applyStay();save();rememberTrip();write(KEY+'lastTrip',{answers:state.answers});render();};}
+    function bindHotel(){on('track-toggle',function(){state.answers.track=eachPerson()?'together':'each';checkinSelected={};save();rememberTrip();render();});on('stay-edit',function(){var form=get('trip-hotel-form');if(!form)return;form.hidden=false;get('trip-hotel-name').focus();});on('trip-hotel-cancel',function(){var form=get('trip-hotel-form');if(form)form.hidden=true;});on('trip-length',function(){var form=get('trip-length-form');if(form)form.hidden=!form.hidden;});var lengthForm=get('trip-length-form');if(lengthForm)lengthForm.onsubmit=function(e){e.preventDefault();resizeTrip(lengthForm.start.value,lengthForm.end.value);};var form=get('trip-hotel-form');if(form){form.onsubmit=function(e){e.preventDefault();var name=get('trip-hotel-name').value.trim();if(!name)return;state.answers.stay=name;state.answers.stayUnsure=false;state.answers.hotelEdited=true;applyStay();save();rememberTrip();write(KEY+'lastTrip',{answers:state.answers});render();};form.onkeydown=function(e){if(e.key==='Escape'){e.preventDefault();form.hidden=true;}};}}
     function shiftISO(iso,days){var d=new Date(iso+'T12:00:00Z');if(isNaN(d.getTime()))return iso;d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
-    function resizeTrip(start,end){if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start||!state.plan)return;var n=Math.round((new Date(end+'T12:00:00Z')-new Date(start+'T12:00:00Z'))/86400000)+1;if(n<1||n>21)return;var old=state.plan.days||[],dates=[];for(var i=0;i<n;i++)dates.push(shiftISO(start,i));var logistics=function(it){return it&&(it.kind==='flight'||it.kind==='travel'||it.kind==='stay'||it.flight||/check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(it.title||''));};state.plan.days=dates.map(function(date,i){var src=i===0?old[0]:i===n-1?old[old.length-1]:(old[i]||{items:[],theme:''});if(i>0&&i<n-1&&!old[i])src={items:[],theme:''};var day=cloneData(src||{items:[]});day.date=date;if(i===0||i===n-1)day.items=(day.items||[]).filter(logistics);return day;});state.plan.start=start;state.plan.end=end;state.answers.start=start;state.answers.end=end;var planId=state.plan.id,key='gonow:daybuilder:'+planId,stored=read(key,null);if(stored&&stored.days){var next={};old.forEach(function(d,i){var dest=i===0?dates[0]:i===old.length-1?dates[dates.length-1]:dates[i];if(dest&&stored.days[d.date])next[dest]=stored.days[d.date];});stored.days=next;write(key,stored);}save();rememberTrip();render();}
+    function resizeTrip(start,end){
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start||!state.plan||!(state.plan.days||[]).length)return;
+        var n=Math.round((new Date(end+'T12:00:00Z')-new Date(start+'T12:00:00Z'))/86400000)+1;
+        if(n<1||n>21)return;
+        var old=state.plan.days,dates=[];
+        for(var i=0;i<n;i++)dates.push(shiftISO(start,i));
+        var logistics=function(it){return it&&(it.kind==='flight'||it.kind==='travel'||it.kind==='stay'||it.flight||/check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(it.title||''));};
+        var first=cloneData(old[0]),last=cloneData(old[old.length-1]);
+        first.items=(first.items||[]).filter(logistics);
+        last.items=(last.items||[]).filter(logistics);
+        var middle=old.slice(1,-1);
+        var days=dates.map(function(date,i){
+            if(n===1){var both=cloneData(first);both.date=date;both.theme='';both.items=first.items.concat(last.items.filter(function(it){return !first.items.some(function(have){return have.id&&have.id===it.id;});}));return both;}
+            if(i===0){var arrive=cloneData(first);arrive.date=date;arrive.theme='';return arrive;}
+            if(i===n-1){var home=cloneData(last);home.date=date;home.theme='';return home;}
+            var src=middle[i-1];
+            if(!src)return {date:date,theme:'',items:[],unscheduled:[]};
+            var day=cloneData(src);day.date=date;day.theme='';return day;
+        });
+        if(!days.length)return;
+        var planId=state.plan.id,key='gonow:daybuilder:'+planId,stored=read(key,null),nextStored=null;
+        if(stored&&stored.days){
+            nextStored={flightTime:stored.flightTime||'',days:{}};
+            var oldDates=old.map(function(d){return d.date;});
+            function copyDay(from,to){if(from&&to&&stored.days[from])nextStored.days[to]=cloneData(stored.days[from]);}
+            if(n===1){copyDay(oldDates[0],dates[0]);}
+            else {copyDay(oldDates[0],dates[0]);copyDay(oldDates[oldDates.length-1],dates[dates.length-1]);for(var m=0;m<n-2;m++)copyDay(oldDates[m+1],dates[m+1]);}
+        }
+        var prevPlan=state.plan,prevStart=state.answers.start,prevEnd=state.answers.end;
+        try {
+            state.plan=Object.assign({},state.plan,{days:days,start:start,end:end});
+            state.answers.start=start;state.answers.end=end;
+            if(window.DayBuilder&&DayBuilder.buildSuggested&&DayBuilder.reflow)days.forEach(function(day){DayBuilder.reflow(DayBuilder.buildSuggested(day.date));});
+        } catch(err) {
+            state.plan=prevPlan;state.answers.start=prevStart;state.answers.end=prevEnd;
+            toast('Those dates didn’t fit. Nothing was changed.');
+            return;
+        }
+        state.plan=prevPlan;
+        state.plan.days=days;state.plan.start=start;state.plan.end=end;
+        state.answers.start=start;state.answers.end=end;
+        if(nextStored)write(key,nextStored);
+        save();rememberTrip();render();
+    }
     function planNotices(p) {
         var a=state.answers, html='';
         if(p.curatedMismatch)html+='<aside class="warning demo-notice" data-testid="curated-notice"><p>Curated Oahu demo · not tailored to you</p>'+btn('Use my answers instead', 'build-template', 'outline')+'</aside>';
@@ -1457,10 +1500,12 @@
                 var out=DayBuilder.applyEdits(r.ops),ok=out.results.filter(function(x){return x.ok;}),bad=out.results.filter(function(x){return !x.ok;});
                 if(!ok.length){status.textContent=aiFailLine(bad[0]);return;}
                 input.value='';
-                var msg=aiDescribe(ok); // Factual, proofread line from what actually changed (not the model's wording).
+                var msg=aiDescribe(ok); // One line, in the change bar. Undo stays on that line; a second toast covered the day.
                 status.textContent=msg+(bad.length?' · '+aiFailLine(bad[0]):'');
-                toast(msg+' ·',function(){DayBuilder.restore(out.before);status.textContent='Change undone';});
-                toastEl.setAttribute('data-testid','ai-edit-toast');
+                var undo=document.createElement('button');
+                undo.type='button';undo.dataset.testid='undo';undo.textContent='Undo';
+                undo.onclick=function(){DayBuilder.restore(out.before);status.textContent='Change undone';};
+                status.append(' ',undo);
             }).catch(function(){var st=GoNowAI.status();status.textContent=st.state==='ready'?'AI didn’t answer · try a simpler change':st.line;}).then(done,done);
         }
         apply.onclick=run;
@@ -1981,14 +2026,18 @@
     }
     function sleepNudgeHTML(day,items,context){
         var ringResult=context.ringResult,previous=context.previous,html='';
-        var R=window.GoNowRings,detail=ringResult.sleepDetail,first=detail&&detail.first,locked=items.find(function(it){return it.locked&&it.start<480;}),direction=first&&first.start<480?'later':'earlier',targetDate=direction==='later'?day.date:previous&&previous.date,proposal=R.proposal(direction==='later'?items:previous&&previous.items,direction);
+        var R=window.GoNowRings,detail=ringResult.sleepDetail,first=detail&&detail.first,direction=first&&first.start<480?'later':'earlier',targetDate=previous&&previous.date,proposal=direction==='later'?null:R.proposal(previous&&previous.items,'earlier');
         var earliest=items.filter(function(it){return Number.isFinite(it.start);}).sort(function(a,b){return a.start-b.start;})[0];
         if(earliest&&(earliest.kind==='flight'||earliest.flight||earliest.id==='pick-airport'||/\b(?:airport|HNL)\b/i.test(earliest.title||'')&&(earliest.locked||earliest.kind==='travel')||earliest.locked&&(earliest.airport||earliest.inboundRide?.airport||(earliest.tags||[]).some(function(t){return /flight|airport/i.test(t);}))))return '';
         var dismissed=false;try{dismissed=localStorage.getItem('gonow.sleep-nudge.'+day.date)==='keep';}catch(e){}
         if(R.shortNight(ringResult.values.sleep,ringResult.goals.sleep)&&!dismissed){
             html+='<aside class="sleep-nudge" data-testid="sleep-nudge" data-date="'+day.date+'"><span>Short night</span> ';
-            if(locked&&direction==='later')proposal=null;
-            html+='<button data-testid="sleep-nudge-accept">'+(direction==='later'?'Later start':'Earlier night')+'</button><button data-testid="sleep-nudge-keep">Keep</button><div data-testid="sleep-proposal" hidden>'+(proposal?'<p>Move '+esc(proposal.title)+' to '+R.clock(proposal.start)+' (30 minutes '+direction+').</p><button data-testid="sleep-proposal-apply" data-date="'+targetDate+'" data-id="'+esc(proposal.id)+'" data-start="'+proposal.start+'">Apply</button>':'<p>The reserved times stay in place. An earlier wind-down tonight can help.</p>')+'<button data-testid="sleep-proposal-cancel">Cancel</button></div></aside>';
+            // Later start is gone on every day. An earlier night is still offered when the morning is not the problem.
+            if(direction!=='later'){
+                html+='<button data-testid="sleep-nudge-accept">Earlier night</button>';
+                html+='<div data-testid="sleep-proposal" hidden>'+(proposal?'<p>Move '+esc(proposal.title)+' to '+R.clock(proposal.start)+' (30 minutes earlier).</p><button data-testid="sleep-proposal-apply" data-date="'+targetDate+'" data-id="'+esc(proposal.id)+'" data-start="'+proposal.start+'">Apply</button>':'<p>The reserved times stay in place. An earlier wind-down tonight can help.</p>')+'<button data-testid="sleep-proposal-cancel">Cancel</button></div>';
+            }
+            html+='<button data-testid="sleep-nudge-keep">Keep</button></aside>';
         }
         return html;
     }
@@ -2001,14 +2050,33 @@
         scope.querySelectorAll('[data-testid=ring-rest-break]').forEach(function(b){b.onclick=function(){var button=view.querySelector('[data-testid=day-add-own]');button.dispatchEvent(new CustomEvent('add-own',{bubbles:true,detail:{name:'Pool or stretch break',focusStart:true}}));};});
         scope.querySelectorAll('[data-testid=day-pace-link]').forEach(function(b){b.parentElement.ontoggle=function(){b.setAttribute('aria-expanded',String(b.parentElement.open));state.paceOpen=b.parentElement.open?b.nextElementSibling.dataset.date:null;};});
         scope.querySelectorAll('[data-testid=sleep-nudge]').forEach(function(box){
-            box.querySelector('[data-testid=sleep-nudge-keep]').onclick=function(){try{localStorage.setItem('gonow.sleep-nudge.'+box.dataset.date,'keep');}catch(e){}box.remove();};
-            box.querySelector('[data-testid=sleep-nudge-accept]').onclick=function(){box.querySelector('[data-testid=sleep-proposal]').hidden=false;};
-            box.querySelector('[data-testid=sleep-proposal-cancel]').onclick=function(){box.querySelector('[data-testid=sleep-proposal]').hidden=true;};
+            var keep=box.querySelector('[data-testid=sleep-nudge-keep]');if(keep)keep.onclick=function(){try{localStorage.setItem('gonow.sleep-nudge.'+box.dataset.date,'keep');}catch(e){}box.remove();};
+            var accept=box.querySelector('[data-testid=sleep-nudge-accept]');if(accept)accept.onclick=function(){var proposal=box.querySelector('[data-testid=sleep-proposal]');if(proposal)proposal.hidden=false;};
+            var cancel=box.querySelector('[data-testid=sleep-proposal-cancel]');if(cancel)cancel.onclick=function(){box.querySelector('[data-testid=sleep-proposal]').hidden=true;};
             var apply=box.querySelector('[data-testid=sleep-proposal-apply]');if(apply)apply.onclick=function(){window.DayBuilder.shiftUnlocked(apply.dataset.date,apply.dataset.id,Number(apply.dataset.start));};
         });
         bindFeel(scope);scope.querySelectorAll('[data-testid=group-toggle]').forEach(function(b){b.onclick=function(){state.groupOpen=!state.groupOpen;render();var toggle=view.querySelector('[data-testid=group-toggle]');if(toggle)toggle.focus();};});
         scope.querySelectorAll('[data-testid=day-pace-option]').forEach(function(el){el.onchange=function(){state.answers.dayPaces=Object.assign({},state.answers.dayPaces);state.answers.dayPaces[el.closest('[data-date]').dataset.date]=el.value;save();render();};});
         scope.querySelectorAll('[data-testid=traveler-name],[data-testid=traveler-pace]').forEach(function(el){el.onchange=function(){var t=travelers()[Number(el.dataset.index)];t[el.tagName==='SELECT'?'level':'name']=el.value;save();render();};});
+    }
+    function daySubtitle(day, items) {
+        var named=(items||[]).filter(function(it){
+            if(!it||it.kind==='prep')return false;
+            if(it.kind==='travel'&&!it.flight)return false;
+            if(/^(uber|lyft|taxi|shuttle|walk)\b/i.test(it.title||''))return false;
+            return true;
+        }).map(function(it){
+            var title=String(it.title||'').replace(/\s*[—–].*$/,'').replace(/\s*\([^)]*\)/g,'').trim();
+            if(it.flight||/land at|arriv/i.test(title))return it.flight&&/depart|return|flight \(add/i.test(title)?'Fly home':'Arrival';
+            if(/check[- ]?in/i.test(title))return 'Check in';
+            if(/check[- ]?out/i.test(title))return 'Check out';
+            return title;
+        }).filter(Boolean);
+        named=named.filter(function(title,index){return named.indexOf(title)===index;}).slice(0,4);
+        if(named.length)return named.join(', ');
+        var fly=(items||[]).some(function(it){return it&&(it.flight||/airport|\bhnl\b|land at|depart/i.test(it.title||''));});
+        if(fly)return state.plan&&state.plan.days&&day.date===state.plan.days[state.plan.days.length-1].date&&day.date!==state.plan.days[0].date?'Fly home':'Arrive';
+        return '';
     }
     function dayHeadHTML(d, i, m) {
         var car=d.car||{},carText=[car.level,car.note].filter(function(v){return typeof v==='string'&&v.trim();}).map(function(v){return v.trim();}).join(' · ');
@@ -2024,7 +2092,7 @@
         var next=days[days.findIndex(function(day){return day.date===d.date;})+1];
         var ringItems=schedule&&current?current.items:m.items;
         if(window.DayBuilder.withYours)ringItems=DayBuilder.withYours(ringItems,d.date);
-        return '<div class="day-head"><div class="day-title"><h2>Day '+(i+1)+' · '+label+'</h2>'+(d.theme?'<p>'+esc(d.theme)+'</p>':'')+'<div class="day-weather" data-testid="day-weather" data-weather-date="'+esc(d.date)+'" hidden></div></div>'+paceDayHTML(d,ringItems,next&&next.items)+info+'</div>'+dayPeopleHTML(d,ringItems,next&&next.items)+(m.relaxed?'<div class="banner">Relaxed version: '+esc(d.relax)+'</div>':'')+(m.rain?'<div class="banner">'+icon('info')+' Rain backup: '+esc(d.rain)+'</div>':'');
+        return '<div class="day-head"><div class="day-title"><h2>Day '+(i+1)+' · '+label+'</h2>'+(daySubtitle(d,ringItems)?'<p>'+esc(daySubtitle(d,ringItems))+'</p>':'')+'<div class="day-weather" data-testid="day-weather" data-weather-date="'+esc(d.date)+'" hidden></div></div>'+paceDayHTML(d,ringItems,next&&next.items)+info+'</div>'+dayPeopleHTML(d,ringItems,next&&next.items)+(m.relaxed?'<div class="banner">Relaxed version: '+esc(d.relax)+'</div>':'')+(m.rain?'<div class="banner">'+icon('info')+' Rain backup: '+esc(d.rain)+'</div>':'');
     }
     function dayFooterHTML(d, i, m) {
         if(!d.relax&&!d.rain)return '';
@@ -2658,7 +2726,7 @@
             var placed=groups.filter(function(g){return g.point;});
             var listed=placed.reduce(function(all,g){return all.concat(g.rows);},[]).slice().sort(function(a,b){return (a.number||99)-(b.number||99);});
             list.innerHTML=listed.map(function(r){return '<li><button type="button" class="map-stop-jump" data-stop-no="'+(r.number||'')+'"><span class="map-stop-no">'+(r.number||'')+'</span><span><strong>'+esc(r.title)+'</strong><small>'+esc(r.time||'')+'</small></span></button></li>';}).join('');
-            list.onclick=function(ev){var btn=ev.target.closest('[data-stop-no]');if(!btn||!leafletMap)return;var num=btn.getAttribute('data-stop-no');var pins=[].slice.call(leafletMap.getContainer().querySelectorAll('.leaflet-marker-icon'));var pin=pins.find(function(p){return (' '+p.textContent.replace(/\s+/g,' ').trim()+' ').indexOf(' '+num+' ')>=0;});if(!pin||!pinLayer)return;pinLayer.eachLayer(function(layer){if(layer.getElement&&layer.getElement()===pin)leafletMap.panTo(layer.getLatLng(),{animate:false});});pin.click();};
+            list.onclick=function(ev){var btn=ev.target.closest('[data-stop-no]');if(!btn||!leafletMap)return;var num=btn.getAttribute('data-stop-no');var pins=[].slice.call(leafletMap.getContainer().querySelectorAll('.leaflet-marker-icon'));var pin=pins.find(function(p){return (' '+p.textContent.replace(/\s+/g,' ').trim()+' ').indexOf(' '+num+' ')>=0;});if(!pin||!pinLayer)return;var marker=null;pinLayer.eachLayer(function(layer){if(layer.getElement&&layer.getElement()===pin)marker=layer;});if(!marker)return;var mapEl=get('trip-map');if(mapEl)mapEl.scrollIntoView({block:'center',behavior:'smooth'});leafletMap.panTo(marker.getLatLng(),{animate:false});function showPage(){var popup=marker.getPopup(),el=popup&&popup.getElement(),content=el&&el.querySelector('.leaflet-popup-content');if(!content)return;var stop=content.querySelector('.map-pop-stop[data-stop-no="'+num+'"]');if(!stop)return;var pages=content._gonowPages||[],at=pages[Number(stop.dataset.page)||0];if(!at)return;content._gonowLock=true;content.style.height=at.height+'px';content.scrollTop=at.start;content._gonowLock=false;};if(marker.getPopup()&&marker.getPopup().isOpen())showPage();else{leafletMap.once('popupopen',showPage);marker.openPopup();}};
             fallback.hidden=!note;
             fallback.textContent=note||'';
             if(!window.L){box.hidden=true;fallback.hidden=false;fallback.textContent="Map couldn't load. Today's stops are listed below.";list.innerHTML=groups.map(function(g,i){return '<li><span class="map-stop-no">'+(i+1)+'</span><span><strong>'+esc(g.rows[0].title)+'</strong><small>'+esc(g.rows[0].time)+'</small></span></li>';}).join('');return;}
@@ -2802,6 +2870,8 @@
                 spacer.style.height=spacerH+'px';
                 content.appendChild(spacer);
             }
+            var cursor=0,pi=0;
+            stops.forEach(function(s){while(pi+1<pages.length&&pages[pi+1].start<=cursor+1)pi++;s.dataset.page=String(pi);cursor+=s.offsetHeight;});
             content.style.height=pages[0].height+'px';
             content.style.overflowY='auto';
             content.style.overflowX='hidden';
@@ -2894,7 +2964,7 @@
             var tilts=[-3,2,-1,3,-2];
             screenClusters(pinStops).forEach(function(c){
                 var pinText=c.label||String(c.rows[0]&&c.rows[0].number||'');
-                var popup=c.rows.map(function(r){return '<div class="map-pop-stop">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
+                var popup=c.rows.map(function(r){return '<div class="map-pop-stop" data-stop-no="'+(r.number||'')+'">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
                 var mapSize=leafletMap.getSize();
                 var maxW=Math.min(280, Math.max(120, (mapSize.x||280)-110));
                 var maxH=Math.max(160, (mapSize.y||320)-72);
@@ -2909,7 +2979,7 @@
             var built=schedule&&schedule.days.find(function(d){return d.date===day.date;});
             var items=built?built.items:dayModel(day,mapDay).items;
             var edgeDay=state.plan.days.length&&(day.date===state.plan.days[0].date||day.date===state.plan.days[state.plan.days.length-1].date);
-            if(edgeDay)items=items.filter(function(it){return it&&(it.kind==='flight'||it.kind==='travel'||it.kind==='stay'||it.flight||/check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(it.title||''));});
+            if(edgeDay)items=items.filter(function(it){var added=it&&(it.custom||/^instance-/.test(String(it.id||'')));return it&&(added||it.kind==='flight'||it.kind==='travel'||it.kind==='stay'||it.flight||/check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(it.title||''));});
             var catalog=[];
             function assemble(rows){
                 var stops=items.filter(function(it){
