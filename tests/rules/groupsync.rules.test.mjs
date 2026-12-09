@@ -39,3 +39,6 @@ test('G5 account trips: tombstones are final and docs are never deleted',async()
  await assertSucceeds(getDoc(ref));await assertFails(getDoc(doc(db('alex'),'users/sam/trips/a')));
  await assertFails(setDoc(doc(db('alex'),'users/sam/trips/b'),{id:'b'}));});
 test('G6 other private docs unchanged: owner only',async()=>{await assertSucceeds(setDoc(doc(db('sam'),'users/sam/profile/main'),{homeCity:'Lisbon'}));await assertSucceeds(deleteDoc(doc(db('sam'),'users/sam/profile/main')));await assertFails(setDoc(doc(db('alex'),'users/sam/profile/main'),{homeCity:'x'}));await assertSucceeds(setDoc(doc(db('sam'),'users/sam'),{a:1}));await assertFails(getDoc(doc(db('alex'),'users/sam')));});
+test('G7 a member can leave and only their membership fields change',async()=>{const ref=doc(db('member'),'trips/g1');
+ await assertSucceeds(updateDoc(ref,{['members.member']:deleteField(),memberIds:['owner']}));
+ await assertFails(updateDoc(doc(db('alex'),'trips/g1'),{['members.member']:deleteField(),memberIds:['owner']}));});

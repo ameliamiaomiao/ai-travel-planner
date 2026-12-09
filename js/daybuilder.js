@@ -215,10 +215,12 @@ function buildSuggested(date) {
         if (item.kind === 'travel' && items[index + 1]) {
             item.to = items[index + 1].place;
             const minutes = (day.items[index].travelToNext || day.items[index].desc).match(/(\d+)(?:[–-](\d+))? min/);
-            if (minutes) item.duration = +(minutes[2] || minutes[1]);
+            // One figure for the ride. A range such as 25–35 min uses the middle, so it is not also padded by a connector.
+            if (minutes) item.duration = minutes[2] ? Math.round(((+minutes[1] + +minutes[2]) / 2) / 5) * 5 : +minutes[1];
         }
     });
-    if (date === '2026-11-26') {
+    const identity = day.sourceDate || date;
+    if (identity === '2026-11-26' && items.length > 12) {
         // Morning source ranges use the upper end, except the documented 2 PM return.
         const morningDurations = [15, 90, 20, 70, 15, 150, 60];
         items.forEach((item, index) => {
@@ -247,7 +249,7 @@ function buildSuggested(date) {
         items[items.findIndex(i => i.id === 'lamer')].prepBlock = items.find(i => i.kind === 'prep');
         items = items.filter(i => i.kind !== 'prep');
     }
-    if (date === '2026-11-27') {
+    if (identity === '2026-11-27' && items.length >= 9) {
         // Dive, Ala Moana, hotel prep, then the locked 6:00–8:00 PM Senia booking.
         const [ride, dive, lunch, shop, toHotel, prep, toDinner, dinner, home] = items;
         [[ride, 30], [dive, 180], [lunch, 40], [shop, 175]].forEach(([item, minutes]) => { item.duration = minutes; });
@@ -266,10 +268,13 @@ function buildSuggested(date) {
         items = [ride, dive, lunch, shop, toHotel, dinner, home];
     }
 
-    if (!day.flightsEdited && date === '2026-11-25' && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:'Add flight time', preferred:null, detail:'Sample arrival: 5:30 PM — add your actual flight time.'});
+    const planDays = sourcePlan().days || [];
+    const firstDate = planDays[0] && planDays[0].date;
+    const lastDate = planDays.length ? planDays[planDays.length - 1].date : '';
+    if (!day.flightsEdited && date === firstDate && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:'Add flight time', preferred:null, detail:'Sample arrival: 5:30 PM — add your actual flight time.'});
 
-    // The flight remains an unknown-time anchor until the traveler supplies a time.
-    if (!day.flightsEdited && date === '2026-11-29') items.filter(item => /flight|HNL/i.test(item.title)).slice(-1).forEach(item => {
+    // The return flight stays on whatever day is now the last day, not a fixed calendar date.
+    if (!day.flightsEdited && date === lastDate && date !== firstDate) items.filter(item => /flight|HNL/i.test(item.title)).slice(-1).forEach(item => {
         item.locked = true;
         item.title = 'Flight (add your time)';
         item.flight = true;
@@ -381,6 +386,8 @@ function reflow(day, ctx = {}) {
         if (previous?.walkNext && previous.place === item.place) travel = {minutes: 5, label: 'Walk ~5 min'};
         // A ride booked from where you already are needs no connector.
         if (item.pickup && previous && (previous.to || previous.place) === item.place) travel = {minutes: 0, label: ''};
+        // The ride item is the trip. A second connector in front of it counts the same drive twice.
+        if (item.kind === 'travel') travel = {minutes: 0, label: ''};
         const earliest = Math.max(previous ? previous.end + travel.minutes + (item.walkBack ? 10 : 0) : 0, boundary&&day.date===first&&!['flight','travel'].includes(item.kind)?fw.arrivalStart:0);
         item.start = (item.manualTime || item.locked) && item.preferred !== null ? item.preferred : Math.max(earliest, item.preferred ?? (previous ? 0 : 540));
         if (item.flex && !item.locked && !item.manualTime) {
@@ -806,68 +813,74 @@ function mount(root, ctx = {}) {
     function pair(i, tray, options = {}) {
         const on = options.date || date;
         const print = !!options.print;
+        const yours = !!options.yours;
         const uid = uidFor(on, i.id);
         const src = sourceOf(i, on);
         const transport = ['travel','flight'].includes(i.kind) || i.flight;
         const flightDirection=i.flightDirection||(i.flight?(on===sourcePlan().days[0].date?'arrival':'return'):null);
         const flightEdit= !tray&&!print&&(flightDirection||(i.id==='pick-airport'&&!sourcePlan().days.find(d=>d.date===on)?.items.some(i=>i.kind==='flight')));
-        const cardFlightTime = on === '2026-11-25' ? (i.manualTime && i.preferred != null ? clock(i.preferred) : '') : flightTime;
-        const transportType = i.flight || /flight|land at|airport/i.test(i.title) ? 'plane' : /shuttle/i.test(i.title) ? 'shuttle' : /bus/i.test(i.title) ? 'bus' : 'car';
+        const cardFlightTime = on === sourcePlan().days[0]?.date ? (i.manualTime && i.preferred != null ? clock(i.preferred) : '') : flightTime;
+        const transportType = i.flight || /flight|land at|airport/i.test(i.title) ? 'plane' : /\b(uber|lyft|taxi|rideshare)\b/i.test(i.title) ? 'car' : /\bshuttle\b/i.test(i.title) ? 'shuttle' : /bus/i.test(i.title) ? 'bus' : 'car';
         const paths = {plane:'M2 13l8-3V3l2-1 2 1v7l8 3v2l-8-1v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 1Z',car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3'};
         const transportIcon = `<svg class="transport-icon" data-transport-icon="${transportType}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${paths[transportType]}"/></svg>`;
         const hhmm = n => String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
-        const canEditTime = !ctx.shared && !tray && !print && !flightEdit && !i.textTime && i.kind !== 'prep';
+        const canEditTime = !yours && !ctx.shared && !tray && !print && !flightEdit && !i.textTime && i.kind !== 'prep';
         const travelTime = i.kind === 'travel';
         // Reuse persisted manualTime/estimate and duration; explicit arrival is start + duration.
         const arrivalEstimate = travelTime && (!i.manualTime || i.estimate);
         const showArrivalEstimate = travelTime && i.manualTime && i.estimate;
         const editor = canEditTime && editingTime === on + '|' + i.id ? `<form class="db-time-editor" data-testid="activity-time-form" novalidate><p>${travelTime ? 'Edit departure time' : 'Edit scheduled time'}${i.locked || i.booked ? ' · stays locked' : ''}</p><fieldset><legend>${travelTime ? 'Travel time' : 'Activity time'}</legend><label>${travelTime ? 'Departure' : 'Start'}<input name="start" type="time" value="${hhmm(i.start)}" required></label><label>${travelTime ? 'Arrival' : 'End'} <span data-time-estimate>${travelTime ? (arrivalEstimate ? '(est. from travel duration)' : '') : i.estimate ? '(estimate from default duration)' : ''}</span><input name="end" type="time" ${travelTime && !arrivalEstimate ? 'data-manual="true"' : ''} value="${hhmm(i.end)}"></label><label ${travelTime ? 'hidden' : ''}>Duration (minutes)<input name="duration" type="number" min="1" value="${Math.max(1, (i.end ?? 0) - (i.start ?? 0)) || i.duration}"></label><button>${travelTime ? 'Save departure time' : 'Save activity time'}</button></fieldset><p role="alert" data-testid="activity-time-error"></p><button type="button" data-db-action="close-time">Close time editor</button></form>` : '';
         const blocker = tray ? (i.rules || []).find(r => !r.optional && !r.unconfirmed && r.minAge && (Array.isArray(ctx.ages)?ctx.ages:[]).filter(function(x){return (typeof x==='number'||typeof x==='string')&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=110;}).map(Number).some(age => age < r.minAge)) : null;
-        const detail = (ctx.detail ? ctx.detail(src, on, i) : '') + (tray ? (i.rules || []).map(r => `<p>${esc(r.text || r)}</p>`).join('') : '');
+        const detail = yours ? '' : ((ctx.detail ? ctx.detail(src, on, i) : '') + (tray ? (i.rules || []).map(r => `<p>${esc(r.text || r)}</p>`).join('') : ''));
         const open = !!detail && (print || session.open.has(on + '|' + i.id));
         const title = i.flight&&!ctx.flightAnswers?.flightsStep?(flightDirection==='arrival'?'Sample · lands ~5:30 PM':'Sample · departs ~10:00 AM'):(!tray && ctx.titleFor && ctx.titleFor(src, on, i)) || i.title;
         // Arrival/Return supplies direction; retain full wording for assistive technology.
         const cardTitle = flightDirection ? title.replace(/\b(?:lands|departs)\s*/i, '') : title;
         const movable = !i.locked && i.kind !== 'prep' && !print;
         const canLock = !tray && !print && (lockable(i) || fixedBooking(i));
-        const classes = ['db-pair', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
+        const classes = ['db-pair', yours && 'db-yours', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
             i.kind === 'prep' && 'db-prep', i.flex && 'db-free', detail && 'db-expandable', open && 'is-open',
             picked?.id === i.id && picked.zone === (tray ? 'tray' : 'day') && 'db-picked'].filter(Boolean).join(' ');
         const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>Needs a time</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
         const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
         const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
-        const menuLabels = {handle: 'Drag to reorder', up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
-        const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
+        const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
+        const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
             (_, start, action, icon, end) => start + icon + '<span>' + menuLabels[action] + '</span>' + end);
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
         const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
         const availableActions = actions;
         const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>Remove from day</span></button>'):'';
         const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+' Add it again').replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+' Move to another day')).replace(/<button /g, '<button role="menuitem" ');
-        const hasMenu = !tray && !print && (i.custom || i.kind !== 'prep');
+        const hasMenu = !yours && !tray && !print && (i.custom || i.kind !== 'prep');
         const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="More actions for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
         const menu = hasMenu ? `<div hidden id="db-more-${uid}" data-testid="db-more-menu" role="menu">${menuItems}</div>` : '';
-        const controls = moves || canLock || hasMenu ? `<div class="db-controls">${tray ? moves : menuButton}${canLock ? lockButton(i, title, uid) : ''}</div>` : '';
+        const controls = yours ? '' : (moves || canLock || hasMenu ? `<div class="db-controls">${tray ? moves : menuButton}${canLock ? lockButton(i, title, uid) : ''}</div>` : '');
         const durationText = `${i.estimate ? '~' : ''}${i.duration} min`;
         const noteId = 'db-note-' + uid;
         const described = i.notes?.length ? ` aria-describedby="${esc(i.notes.map((_, index) => noteId + '-' + index).join(' '))}"` : '';
         const placeText = tray ? '' : `${esc(i.place)}${i.estimate ? ' · ' + durationText : ''}`;
-        const elIcons = !transport && window.GoNowElements ? window.GoNowElements.iconsHTML(i,{size:16}) : '';
+        const elIcons = '';
         const heading = detail
             ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}><strong title="${esc(title)}">${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
             : `<strong id="db-title-${uid}" title="${esc(title)}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}>${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
         const compact=(a,b)=>{const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
         const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${canEditTime ? 'Edit time: ' : ''}${esc(i.flight ? cardFlightTime || i.textTime : i.textTime || clock(i.start) + ' to ' + clock(i.end) + (showArrivalEstimate ? ' estimated arrival' : ''))}">${i.flight||i.flightDirection ? (flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(i.textTime) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> est.</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
-        const plus = detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="Details for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
+        const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="Details for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
+        const hasPhoto = !tray && !transport && ctx.photoFor && ctx.photoFor(src);
+        const kindPaths = {meal:'M4 10h16M6 10v8a2 2 0 002 2h8a2 2 0 002-2v-8M8 10V6m8 4V6', shop:'M4 9l2-5h12l2 5M4 9h16v11H4zM9 20v-6h6v6', rest:'M4 15c2-5 14-5 16 0M8 15v3m8-3v3M8 8h.01M16 8h.01', activity:'M4 17l5-9 4 5 3-4 4 8'};
+        const kindName = /shop|mall|market|store/i.test(i.title||'') ? 'shop' : (i.kind==='meal' || /breakfast|lunch|dinner|brunch|cafe/i.test(i.title||'')) ? 'meal' : (i.kind==='prep' || i.kind==='rest' || i.flex || /rinse|shower|makeup|rest|change|pool|nap|downtime|free time/i.test(i.title||'')) ? 'rest' : 'activity';
+        const kindIcon = `<svg class="transport-icon kind-icon" data-kind-icon="${kindName}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${kindPaths[kindName]}"/></svg>`;
+        const media = tray ? '' : (transport ? transportIcon : hasPhoto ? `<img class="db-thumb" src="${esc(ctx.photoFor(src))}" alt=""${ctx.photoCredit && ctx.photoCredit(src) ? ` title="${esc(ctx.photoCredit(src))}"` : ''}>` : kindIcon);
+        const autoTag = i.kind === 'prep' ? '<span class="db-tag">auto</span>' : '';
         const lockedLabel = !fixedBooking(i) ? 'Locked time — unlock to move' : 'Locked booking — times are fixed';
         return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(title + '. ' + lockedLabel) + '"' : ''}>
-            ${transport ? transportIcon : !tray && ['activity','meal','sight'].includes(i.kind) && ctx.photoFor && ctx.photoFor(src) ? `<img class="db-thumb" src="${esc(ctx.photoFor(src))}" alt=""${ctx.photoCredit && ctx.photoCredit(src) ? ` title="${esc(ctx.photoCredit(src))}"` : ''}>` : ''}
+            ${media}
             <div class="db-activity" data-testid="db-activity">
-                ${heading}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>Edit flight</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
+                ${heading}${yours ? '<em class="db-yours-label">Yours</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>Edit flight</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
 
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
-                ${i.kind === 'prep' ? '<span class="db-tag">auto</span>' : ''}
                 ${tray ? controls : ''}
                 ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(i.overlapNote)}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(note)+'">'+esc(note)+'</span> · <button data-flight-conflict-edit>Edit</button>':'Heads-up: '+esc(note)}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">DAN guidance</a>` : ''}</p>`).join('')}
             </div>
@@ -1091,8 +1104,23 @@ function mount(root, ctx = {}) {
             if(end!==null && end<=start){note.textContent='End must be after start';return;}
             const item={id:'custom-'+Date.now(),title,preferred:start,duration:end===null?60:end-start,estimate:end===null,place:form.elements.place.value.trim()||'Other',locked:form.elements.booked.checked,booked:form.elements.booked.checked,custom:true,manualTime:true};
             if(block(item,date,on=>addToDay(on,{...item,time:clock(start)}),dialog))return;
-            const d=current(),at=d.items.findIndex(i=>(i.preferred ?? 1440)>start);
-            d.items.splice(at<0?d.items.length:at,0,item);
+            const d=current();
+            const planDays=sourcePlan().days||[],firstDay=planDays[0]&&planDays[0].date===date,lastDay=planDays.length>1&&planDays[planDays.length-1].date===date;
+            const anchor=i=>!!(i&&(i.flight||i.kind==='flight'||i.kind==='stay'||/check[- ]?in|check[- ]?out|airport|\bhnl\b|depart/i.test(i.title||'')));
+            if(firstDay){
+                let after=0;d.items.forEach((i,idx)=>{if(anchor(i))after=idx+1;});
+                let at=d.items.length;for(let i=after;i<d.items.length;i++){if(d.items[i].preferred!=null&&d.items[i].preferred>start){at=i;break;}}
+                d.items.splice(at,0,item);
+            }else if(lastDay){
+                const flight=d.items.find(i=>i.flight||i.kind==='flight'||/flight|\bhnl\b|depart/i.test(i.title||''));
+                const depart=flight&&flight.preferred!=null&&!flight.textTime?flight.preferred:10*60;
+                const fi=flight?d.items.indexOf(flight):d.items.length;
+                if(start>=depart){item.overlapNote='This is after your flight';d.items.splice(fi+1,0,item);}
+                else {let at=fi;for(let i=0;i<fi;i++){if(d.items[i].preferred!=null&&d.items[i].preferred>start){at=i;break;}}d.items.splice(at,0,item);}
+            }else{
+                const at=d.items.findIndex(i=>(i.preferred ?? 1440)>start);
+                d.items.splice(at<0?d.items.length:at,0,item);
+            }
             // Use displayed intervals, including bookings with derived times.
             const overlap=overlaps(lastResult.items,start,item.duration,item.id).find(i=>i.locked);
             if(overlap)item.overlapNote='Overlaps '+venue(overlap);
@@ -1113,19 +1141,162 @@ function mount(root, ctx = {}) {
             .map(i => ({id:i.id, date:d.date, time:range(i.start,i.end)})));
     }
     root.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && resetOpen && !root.querySelector('dialog[open]')) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            resetOpen = false; render();
+            root.querySelector('[data-testid=day-reset]')?.focus();
+            return;
+        }
         if (e.key === 'Escape' && editingTime && !root.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); closeTime(); }
     });
     function alreadyOnDay(item) {
         return draftItems().some(existing => (existing.sourceId || existing.id) === (item.sourceId || item.id));
     }
+    function isConnector(item) {
+        if (!item || item.flight || item.kind === 'flight' || item.flightDirection) return false;
+        if (item.kind === 'travel') return true;
+        return /\b(uber|lyft|taxi|rideshare|shuttle)\b/i.test(item.title || '');
+    }
+    function isYoursStop(item) {
+        if (!item || isConnector(item) || item.flight || item.kind === 'flight' || item.kind === 'prep') return false;
+        if (item.flex || item.kind === 'rest') return true;
+        return /\b(free time|downtime|nap|pool time|lounge)\b/i.test(item.title || '');
+    }
+    const legPaths = {car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1'};
+    function legIconName(item) {
+        const title = item.title || '';
+        if (/shuttle/i.test(title)) return 'shuttle';
+        if (/\bbus\b/i.test(title)) return 'bus';
+        if (item.kind === 'travel' || /\b(uber|lyft|taxi|rideshare)\b/i.test(title)) return 'car';
+        return '';
+    }
+    function shortHop(label) {
+        const match = String(label || '').match(/\b(walk|uber|lyft|taxi|shuttle|bus|rideshare)\b[^0-9]*(\d+)/i);
+        if (!match) return String(label || '').replace(/\s+/g, ' ').trim();
+        const name = {walk:'Walk', uber:'Uber', lyft:'Lyft', taxi:'Taxi', shuttle:'Shuttle', bus:'Bus', rideshare:'Ride'}[match[1].toLowerCase()] || 'Ride';
+        return name + ' · ' + match[2] + ' min';
+    }
+    function connectorBit(item) {
+        const title = String(item.title || '').replace(/\s+/g, ' ').trim();
+        const minutes = item.start != null && item.end != null && item.end > item.start ? Math.round(item.end - item.start) : null;
+        // "Uber to the Kualoa shuttle stop" is an Uber. Shuttle wins only when the ride itself is a shuttle.
+        const mode = /\b(uber|lyft|taxi|rideshare)\b/i.test(title) ? (/lyft/i.test(title) ? 'Lyft' : /taxi/i.test(title) ? 'Taxi' : 'Uber') : /\bshuttle\b/i.test(title) ? 'Shuttle' : /\bbus\b/i.test(title) ? 'Bus' : /\bwalk\b/i.test(title) ? 'Walk' : 'Uber';
+        const when = item.textTime && item.textTime !== 'Add flight time' ? item.textTime : (item.start != null && item.end != null ? range(item.start, item.end) : '');
+        const place = title.replace(/^(uber reserve|uber|lyft|taxi|rideshare|free kahala shuttle|shuttle|walk|bus)\b[:\s–-]*/i, '').replace(/^(from|to)\s+/i, '').trim();
+        return {short: minutes ? mode + ' · ' + minutes + ' min' : (shortHop(title) || mode), detail: [place, when].filter(Boolean).join(' · '), icon: legIconName(item)};
+    }
+    function legHTML(parts) {
+        const bits = parts.filter(part => part && (part.short || part.text));
+        if (!bits.length) return '';
+        const iconFor = part => part.icon && legPaths[part.icon] ? `<svg class="db-leg-icon" data-transport-icon="${part.icon}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${legPaths[part.icon]}"/></svg>` : '';
+        const body = bits.map(part => iconFor(part) + esc(part.short || part.text)).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
+        const details = bits.map(part => part.detail).filter(Boolean);
+        const line = details.length
+            ? `<button type="button" class="db-leg-label" data-testid="db-leg-toggle" aria-expanded="false">${body}</button>`
+            : `<span class="db-leg-label">${body}</span>`;
+        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(detail)}</p>`).join('')}</div>` : '';
+        return `<div class="db-leg-wrap" data-testid="db-leg-wrap"><div class="db-leg" data-testid="db-leg">${line}</div>${more}</div>`;
+    }
+    function atHotel(name) {
+        const place = String(name || '');
+        if (!place) return false;
+        if (place === HOTEL || (stayOverride && place === stayOverride)) return true;
+        return /^(?:kahala|your stay|your hotel)\b/i.test(place);
+    }
+    function yoursGap(items) {
+        let best = null;
+        for (let i = 0; i < items.length - 1; i++) {
+            const a = items[i], b = items[i + 1];
+            if (a.end == null || b.start == null || a.end < 6 * 60) continue;
+            // Only a gap spent at the hotel. Time in Kailua or Waikiki is not Yours.
+            const here = a.kind === 'travel' ? (a.to || a.place) : a.place;
+            if (!atHotel(here)) continue;
+            const travel = b.travel && b.travel.minutes || 0;
+            const start = a.end;
+            // A departure leg that begins as this stop ends leaves no free time.
+            if (b.travel && b.travel.depart != null && b.travel.depart <= start) continue;
+            const room = b.start - travel - start;
+            if (room < 20) continue;
+            const afternoon = start >= 12 * 60 && start < 17 * 60;
+            const score = room + (afternoon ? 180 : 0);
+            if (!best || score > best.score) best = {at: i + 1, start, room, score};
+        }
+        if (!best) return null;
+        let ready = 0, leave = 24 * 60;
+        items.forEach(item => {
+            const title = String(item.title || '');
+            if ((item.kind === 'flight' || item.flight || /land at|arriv/i.test(title)) && item.end != null && /land|arriv|\bhnl\b/i.test(title)) ready = Math.max(ready, item.end);
+            if (/check[- ]?in/i.test(title) && item.end != null) ready = Math.max(ready, item.end);
+            if (item.start != null && /depart|airport|check[- ]?out/i.test(title)) leave = Math.min(leave, item.start);
+        });
+        if (best.start < ready) {
+            const shift = ready - best.start;
+            if (best.room - shift < 20) return null;
+            best = {at: best.at, start: ready, room: best.room - shift, score: best.score};
+        }
+        const duration = Math.max(20, Math.min(75, best.room));
+        if (best.start + duration > leave) return null;
+        const afternoon = best.start >= 12 * 60 && best.start < 17 * 60;
+        const title = best.room >= 45 && afternoon ? 'Afternoon by the pool' : (best.room < 40 ? 'A quiet stretch' : 'A quiet hour');
+        return {at: best.at, item: {
+            id: 'yours-' + ((items[0] && items[0].id) || 'day'),
+            title, kind: 'rest', flex: true, place: 'Your stay',
+            start: best.start, end: best.start + duration, duration
+        }};
+    }
+    function shownItems(items, on) {
+        const days = sourcePlan().days || [];
+        const edge = days.length && (on === days[0].date || on === days[days.length - 1].date);
+        const travelOnly = item => item && (item.kind === 'flight' || item.kind === 'travel' || item.kind === 'stay' || item.flight || /check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(item.title || ''));
+        const added = item => !!(item && (item.custom || /^instance-/.test(String(item.id || ''))));
+        const list = (items || []).slice();
+        const shown = edge ? list.filter(item => travelOnly(item) || added(item)) : list;
+        if (!shown.some(isYoursStop)) {
+            const gap = yoursGap(shown);
+            if (gap) shown.splice(gap.at, 0, gap.item);
+        }
+        return shown;
+    }
     function timelineHTML(result, options) {
-        return result.items.map(i => {
-            const travel = i.travel?.label ? `<div class="db-travel${i.travel.late ? ' db-travel-late' : ''}" data-testid="db-travel">${esc(i.travel.label)}</div>` : '';
-            return (i.walkBack ? `<div class="db-travel" data-testid="db-travel">Walk ~10 min</div>` : '') + (travel ? '<div data-testid="travel-chip">'+travel+'</div>' : '') + pair(i, false, options);
-        }).join('');
+        options = options || {};
+        const on = options.date || date;
+        let items = shownItems(result.items, on);
+        let marked = false, prevShown = null;
+        const parts = [];
+        const html = [];
+        const flush = () => { while (parts.length) html.push(legHTML([parts.shift()])); };
+        items.forEach(i => {
+            if (i.walkBack) {
+                const when = i.walkBack.depart != null && i.walkBack.arrive != null ? range(i.walkBack.depart, i.walkBack.arrive) : '';
+                const where = 'Kahala palms to your hotel';
+                parts.push(when || where ? {short: 'Walk · 10 min', detail: [where, when].filter(Boolean).join(' · ')} : {short: 'Walk · 10 min'});
+            }
+            // A connector parked after an untimed flight has nothing visible to leave from.
+            const parked = i.travel && prevShown && prevShown.start == null;
+            if (i.travel && i.travel.label && !parked) {
+                const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
+                const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
+                parts.push({short: shortHop(i.travel.label), detail: [i.travel.label, i.place || '', when].filter(Boolean).join(' · '), icon: hopIcon});
+            }
+            if (isConnector(i)) { parts.push(connectorBit(i)); prevShown = i; return; }
+            prevShown = i;
+            flush();
+            const yours = !marked && isYoursStop(i);
+            if (yours) marked = true;
+            html.push(pair(i, false, Object.assign({}, options, {yours})));
+        });
+        flush();
+        return html.join('');
     }
     function dayIndex(on) {
         return sourcePlan().days.findIndex(day => day.date === on);
+    }
+    function dayEdited(on) {
+        const stored = days[on];
+        if (!stored) return false;
+        const suggested = buildSuggested(on);
+        const sig = list => (list || []).map(i => [i.id, i.preferred ?? '', i.duration ?? '', i.manualTime ? 1 : 0, i.custom ? 1 : 0, i.title].join('\u001f')).join('\u001e');
+        return sig(stored.items) !== sig(suggested.items) || (stored.unscheduled || []).length > 0;
     }
     function render(focus) {
         const d = current();
@@ -1143,13 +1314,13 @@ function mount(root, ctx = {}) {
         }).join('');
         const index = dayIndex(date);
         const card = inner => ctx.dayHead
-            ? `<section class="card day db-daycard${window.GoNowElements&&window.GoNowElements.day(result.items).celebrated?' is-elements-day':''}" id="day-${index}" data-testid="plan-day" data-date="${date}">${ctx.dayHead(date)}${inner}${ctx.dayFooter ? ctx.dayFooter(date) : ''}</section>`
+            ? `<section class="card day db-daycard" id="day-${index}" data-testid="plan-day" data-date="${date}">${ctx.dayHead(date)}${inner}${ctx.dayFooter ? ctx.dayFooter(date) : ''}</section>`
             : inner;
+        const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
-            ${card(`<div class="day-primary-actions"><button type="button" data-testid="day-reset" data-db-action="reset">Reset to suggested</button><button type="button" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button></div>
-            ${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}
-            <div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
+            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
+            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
@@ -1185,7 +1356,7 @@ function mount(root, ctx = {}) {
         printAll.innerHTML = sourcePlan().days.map(day => {
             const stored = days[day.date] || buildSuggested(day.date);
             const result = dayResult(stored, day.date);
-            return `<section class="card day db-print-day${window.GoNowElements&&window.GoNowElements.day(result.items).celebrated?' is-elements-day':''}" data-date="${day.date}">${ctx.dayHead ? ctx.dayHead(day.date, {print: true}) : ''}<div class="db-day">${timelineHTML(result, {print: true, date: day.date})}</div>${ctx.dayExtras ? ctx.dayExtras(day.date, {print: true}) : ''}</section>`;
+            return `<section class="card day db-print-day" data-date="${day.date}">${ctx.dayHead ? ctx.dayHead(day.date, {print: true}) : ''}<div class="db-day">${timelineHTML(result, {print: true, date: day.date})}</div>${ctx.dayExtras ? ctx.dayExtras(day.date, {print: true}) : ''}</section>`;
         }).join('');
         printAll.querySelectorAll('[data-testid]').forEach(element => element.removeAttribute('data-testid'));
         printAll.querySelectorAll('.db-print-day').forEach(element=>element.setAttribute('data-testid','plan-day'));
@@ -1316,10 +1487,19 @@ function mount(root, ctx = {}) {
         if(['ArrowUp','ArrowDown'].includes(e.key)&&!picked){e.preventDefault();e.stopImmediatePropagation();const items=[...menu.querySelectorAll('button:not(:disabled)')];const n=items.indexOf(document.activeElement);items[(n+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();}
     });
     root.addEventListener('click', e => {
+        const legToggle = e.target.closest('[data-testid=db-leg-toggle]');
+        if (legToggle && legToggle.dataset && legToggle.dataset.testid === 'db-leg-toggle') {
+            const wrap = legToggle.closest('[data-testid=db-leg-wrap]');
+            const detail = wrap && wrap.querySelector('[data-testid=db-leg-detail]');
+            const open = legToggle.getAttribute('aria-expanded') === 'true';
+            legToggle.setAttribute('aria-expanded', String(!open));
+            if (detail) detail.hidden = open;
+            return;
+        }
         const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-flight-conflict-edit]');
         if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
         const flightButton=e.target.closest('[data-testid=add-flight-time]');
-        if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date==='2026-11-25'?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
+        if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date===sourcePlan().days[0]?.date?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
         if (suppressClick) { suppressClick = false; if (e.target.closest('[data-db-id]')) return; }
         const anchor = e.target.closest('a[href^="#item-"]');
         const href = anchor && anchor.getAttribute && anchor.getAttribute('href');
@@ -1360,7 +1540,7 @@ function mount(root, ctx = {}) {
             openOwn();
         } else if (action === 'reset' || action === 'reset-cancel') {
             resetOpen = action === 'reset'; render();
-            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-reset')+']').focus();
+            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-reset')+']')?.focus();
         } else if (action === 'reset-confirm') {
             const kept=current().items.filter(i=>i.locked || i.booked || i.fixedBooking);
             const suggested=buildSuggested(date);
@@ -1368,7 +1548,7 @@ function mount(root, ctx = {}) {
             suggested.items=suggested.items.filter(i=>!ids.has(i.id));
             kept.forEach(i=>{const at=suggested.items.findIndex(v=>(v.preferred ?? 1440)>(i.preferred ?? 1440));suggested.items.splice(at<0?suggested.items.length:at,0,i);});
             days[date]=suggested; picked=null; resetOpen=false; save(); render();
-            root.querySelector('[data-testid=day-reset]').focus(); announce('Reset to suggested.');
+            root.querySelector('[data-testid=day-add-own]')?.focus(); announce('Reset to suggested.');
         } else if (action === 'delete') {
             let nextRow = row.nextElementSibling;
             while (nextRow && !nextRow.dataset.dbId) nextRow = nextRow.nextElementSibling;
@@ -1436,7 +1616,7 @@ function mount(root, ctx = {}) {
         if (e.target.matches('[data-testid=db-flight-time]')) {
             const [h, m] = e.target.value.split(':').map(Number);
             if(!Number.isFinite(h)||!Number.isFinite(m))return;
-            if(date==='2026-11-25'){const item=current().items.find(i=>i.flight);Object.assign(item,{preferred:h*60+m,manualTime:true});}
+            if(date===sourcePlan().days[0]?.date){const item=current().items.find(i=>i.flight);Object.assign(item,{preferred:h*60+m,manualTime:true});}
             else flightTime = clock(h * 60 + m);
             if(ctx.flightAnswers){const a=ctx.flightAnswers;window.GoNowFlights?.migrate(a);a[date===sourcePlan().days[0].date?'arrivalTime':'returnTime']=e.target.value;ctx.saveFlights?.(a);}
             save(); render(); root.querySelector('[data-testid=add-flight-time]').focus(); announce('Flight time updated');
@@ -1662,14 +1842,25 @@ function mount(root, ctx = {}) {
                 ensure(f.on)[f.zone].splice(f.at, 1);
                 const list = ensure(to).items, place = start => { const at = list.findIndex(i => (i.preferred ?? Infinity) > start); list.splice(at < 0 ? list.length : at, 0, moved); };
                 // Never stack two stops: try the asked time, then the nearest free time within 3 hours.
-                const clash = () => { const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id); return !me || me.start == null || shown.some(i => i.id !== moved.id && i.start != null && i.end != null && me.start < i.end && me.end > i.start); };
+                const fixedStop = i => !!(i.locked || i.booked || i.manualTime);
+                const clash = () => { const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id); return !me || me.start == null || shown.some(i => i.id !== moved.id && fixedStop(i) && i.start != null && i.end != null && me.start < i.end && me.end > i.start); };
                 const tries = [0]; for (let n = 15; n <= 180; n += 15) tries.push(n, -n);
                 let fitted = false;
                 for (const shift of tries) {
                     const start = op.start + shift; if (start < 360 || start + (moved.duration || 60) > 1380) continue;
                     if (blockedOn({...moved, preferred:start}, to, ruleContext())) continue;
                     moved.preferred = start; place(start);
-                    if (!clash()) { fitted = true; break; }
+                    if (!clash()) {
+                        // A flexible stop can sit on the asked time. Move it to after this stop so the two don't share a start.
+                        const shown = dayResult(ensure(to), to).items, me = shown.find(i => i.id === moved.id);
+                        if (me && me.start != null) shown.filter(i => i.id !== me.id && !fixedStop(i) && i.start != null && i.end != null && me.start < i.end && me.end > i.start).forEach(other => {
+                            const raw = list.find(i => i.id === other.id); if (!raw) return;
+                            const from = list.indexOf(raw);
+                            raw.preferred = me.end;
+                            if (from >= 0 && from < list.indexOf(moved)) { list.splice(from, 1); list.splice(list.indexOf(moved) + 1, 0, raw); }
+                        });
+                        fitted = true; break;
+                    }
                     list.splice(list.indexOf(moved), 1);
                 }
                 if (!fitted) {
@@ -1689,7 +1880,7 @@ function mount(root, ctx = {}) {
             return {results:done, before};
         },
         restore: snapshot => { if (!snapshot) return; Object.keys(days).forEach(k => delete days[k]); Object.assign(days, clone(snapshot)); save(); render(); },
-        render, selectDay, renderPrint, root, openTime, timeInstances, draftItems: () => clone(draftItems()),
+        render, selectDay, renderPrint, root, openTime, timeInstances, withYours: shownItems, draftItems: () => clone(draftItems()),
         getDay: () => clone(current()),
         date: () => date,
         exportState: () => exportDays(days, flightTime),
@@ -1720,6 +1911,7 @@ window.DayBuilder = {convert,slotCandidates,estimateTravel,parseClock:parse,clos
     },
     print: on => active()?.renderPrint(on),
     schedule: () => active()?.schedule() || null,
+    withYours: (items, on) => active()?.withYours(items, on) || items,
     draftItems: () => active()?.draftItems() || [],
     shiftUnlocked: (on,id,start) => active()?.shiftUnlocked(on,id,start) || false,
     swapItem: (id, alternative) => active()?.swapItem(id, alternative),

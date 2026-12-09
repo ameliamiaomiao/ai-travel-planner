@@ -26,10 +26,15 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
  const s=Cloud.shareable(personal);
  assert.deepEqual(Object.keys(s).sort(),['builder','destination','end','id','plan','planId','start','timeZone','title']);
  const flat=JSON.stringify(s);for(const bad of ['vegan','SFO','private','secret','UA 123','feel','pace'])assert(!flat.includes(bad),'shared copy leaks '+bad);
+ personal.plan.costs=[{item:'Hotel',price:'$400'}];personal.plan.flightTime='10:00 AM';personal.plan.days[0].items[1].costEstimate=80;personal.builder.flightTime='10:00 AM';personal.builder.days['2026-12-01'].items[0].costEstimate=40;
+ const stripped=JSON.stringify(Cloud.shareable(personal));
+ for(const bad of ['costEstimate','flightTime','$400','costs'])assert(!stripped.includes(bad),'shared copy keeps '+bad);
+ assert.equal(Cloud.INVITE_DAYS,7);
  assert.equal(s.builder.days['2026-12-01'].unscheduled[0].id,'tram','tray is shared');assert(flat.includes('Curated tip')&&flat.includes('Hotel Avenida'),'plan content and stay kept');
  const A=account('sam','Sam',[JSON.parse(JSON.stringify(personal))]);await A.c.load();await tick();
  const link=await A.c.invite(A.rows[0]);const inv=link.split('#join=')[1];const gid='group-'+inv;
  const doc=mock.dump()['trips/'+gid];assert(!JSON.stringify(doc.trip).includes('vegan')&&!('answers' in doc.trip),'invite doc is trip-only');
+ assert(doc.inviteExpiresAt-Date.now()<8*86400000&&doc.inviteExpiresAt-Date.now()>6*86400000,'invite lasts 7 days');
  A.rows[0].answers.diet='keto';A.rows[0].title='Lisbon weekend';A.rows[0].updatedAt=2;A.c.write(A.rows);await tick(450);
  assert.equal(mock.dump()['trips/'+gid].trip.title,'Lisbon weekend');assert(!JSON.stringify(mock.dump()['trips/'+gid]).includes('keto'),'owner push is trip-only');
 
@@ -75,7 +80,7 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
  A.rows[0].tombstones={x9:1};A.rows[0].builder.days['2026-12-01'].items.push({id:'x9',title:'Deleted dinner',custom:true});A.rows[0].updatedAt=4;A.c.write(A.rows);await tick(450);
  assert(!JSON.stringify(mock.dump()['trips/'+gid].trip.builder).includes('x9'),'tombstoned item filtered from push');assert.equal(mock.dump()['trips/'+gid].trip.tombstones.x9,1);
  // A member leaving (deleting the shared trip on their side) stops listening and doesn't rejoin on reload.
- B.c.remove('t2');assert.deepEqual(B.c.groups().map(g=>g.id),[gid]);assert(JSON.parse(B.storage.getItem('gonow:left:alex')).includes(gid2));
+ await B.c.remove('t2');assert.deepEqual(B.c.groups().map(g=>g.id),[gid]);assert(JSON.parse(B.storage.getItem('gonow:left:alex')).includes(gid2));
 
  // 4) Retry queue + status: offline writes are kept and sent once when back.
  const statuses=[];const F=account('fay','Fay',[{id:'f',title:'Oslo',updatedAt:1}],{});F.storage.setItem('gonow:sync:fay','yes');await F.c.load();await tick(450);
@@ -84,6 +89,23 @@ const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
  B.open('t1');down=true;await B.c.vote('tram');assert.equal(B.c.pending(),1,'vote queued');assert.equal(B.c.status,'offline');
  down=false;await F.c.flush();assert.equal(F.c.status,'saved');assert.equal(F.c.pending(),0);assert.equal(mock.dump()['users/fay/trips/f'].title,'Oslo edit');
  await B.c.flush();await B.c.flush();assert.equal(B.c.pending(),0);assert.deepEqual(mock.dump()['trips/'+gid].votes.tram,['alex'],'vote landed exactly once');
+ B.storage.setItem('gonow:outbox:alex',JSON.stringify([{cid:'junk1',type:'nope'},{cid:'junk2',gid:'missing-group',type:'vote',itemId:'x',on:true}]));
+ await B.c.flush();assert.equal(JSON.parse(B.storage.getItem('gonow:outbox:alex')||'[]').length,0,'junk queue entries are dropped');
+ const beforeLeave=mock.dump()['trips/'+gid].memberIds.slice();
+ B.c.leave(gid);await tick();assert.equal(B.c.groups().some(g=>g.id===gid),false,'left the group');
+ assert.equal(mock.dump()['trips/'+gid].memberIds.includes('alex'),false,'leave removes the member');
+ assert.equal(await B.c.join(inv),'joined','rejoin after leave');await tick();
+ assert(B.c.groups().some(g=>g.id===gid),'rejoin restores the group');
+ assert(mock.dump()['trips/'+gid].memberIds.includes('alex'),'member is on the trip again');
+ assert(beforeLeave.includes('alex'));
+ down=true;assert.equal(await B.c.leave(gid),false,'a failed server write does not leave');assert(B.c.groups().some(g=>g.id===gid),'member stays in the group');down=false;
+ const Rae=account('rae','Rae',[{id:'back',title:'Back',updatedAt:1}]);Rae.storage.setItem('gonow:sync:rae','yes');await Rae.c.load();await tick(450);
+ Rae.rows.splice(0,1);Rae.c.remove('back');Rae.c.write(Rae.rows);await tick(450);
+ assert.equal(mock.dump()['users/rae/trips/back'].deleted,true);
+ await Rae.c.revive('back');assert.equal(mock.dump()['users/rae/trips/back'].deleted,false,'rejoin clears the account deleted flag');
+ assert.equal(JSON.parse(Rae.storage.getItem('gonow:tombstones')||'{}').back,undefined);
+ assert.equal(Cloud.junkChange(null),true);assert.equal(Cloud.junkChange('nope'),true);assert.equal(Cloud.junkChange({time:'4:00 PM'}),true);assert.equal(Cloud.junkChange({cid:'abc123',time:'4:00 PM'}),false);
+ Rae.c.dispose();
  // A rejected write (rules) is dropped and reported, not retried forever.
  const deny=Object.assign({},asUser({uid:'alex',displayName:'Alex'}),{updateDoc:()=>Promise.reject(Object.assign(Error('Missing or insufficient permissions'),{code:'permission-denied'}))});
  const G=Cloud.create({sdk:deny,storage:B.storage,local:()=>[],activeTrip:()=>'t1',emit:(...e)=>statuses.push(e)});await G.load();await tick(5);await G.vote('cafe');assert.equal(G.status,'failed');assert.equal(G.pending(),0);assert(statuses.some(e=>e[0]==='rejected'));G.dispose();

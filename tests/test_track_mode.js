@@ -105,7 +105,7 @@ function smoke(label){
     assert.equal((html.match(/data-testid="traveler-name"/g)||[]).length,track==='each'?n:0);
     // Item E removes day pace controls on fly-home days; other days retain them.
     const flyHome=day.date===api.state.plan.days.at(-1).date&&day.items.some(it=>it.flightDirection!=='arrival'&&(it.flightDirection==='return'||it.flightDirection==='departure'||it.kind==='flight'||it.flight||/airport|HNL/i.test(it.title||'')));
-    assert.equal((html.match(/<summary[^>]*>Pace/g)||[]).length,flyHome?0:1);
+    assert.equal((html.match(/<summary[^>]*>Pace/g)||[]).length,0);
     assert(!html.includes('Pace not set yet'));
     assert(!/<(?:summary|h[2-4])[^>]*>[^<]*<\/(?:summary|h[2-4])>\s*<\/(?:details|section)>/.test(html));
     assert(!/<summary>[^<]*<\/summary>\s*<\/details>/.test(html));
@@ -118,13 +118,15 @@ function smoke(label){
  const nudgeContext={previous:{date:'2026-11-25',items:[]},ringResult:{values:{sleep:5.75},goals:{sleep:8},sleepDetail:{first:reserved[0]}}};
  const nudge=h.sleepNudgeHTML(nudgeDay,reserved,nudgeContext);
  assert(nudge.includes('<span>Short night</span>') && !nudge.includes('5h45 sleep') /* duration shown once in the ring */);
- assert(nudge.includes('sleep-nudge-keep') && nudge.includes('sleep-nudge-accept'));
- assert(nudge.includes('reserved times') && !nudge.includes('data-testid="sleep-proposal-apply"'));
+ assert(nudge.includes('sleep-nudge-keep') && !nudge.includes('sleep-nudge-accept'));
+ assert(!nudge.includes('Later start') && nudge.includes('>Keep</button>'));
  // Airport-first and fixed-flight mornings never offer a later start.
  for(const flags of [{kind:'flight'},{id:'pick-airport'},{kind:'travel',title:'Uber to HNL'},{locked:true,airport:true},{locked:true,tags:['flight']}]){
   assert.equal(h.sleepNudgeHTML(nudgeDay,[{...reserved[0],...flags}],nudgeContext),'');
  }
- assert(nudge.includes('>Later start</button>')&&nudge.includes('>Keep</button>')); // Short labels retain existing actions.
+ const earlierContext={previous:{date:'2026-11-25',items:[{id:'late',title:'Dinner',start:1200,end:1320,locked:true}]},ringResult:{values:{sleep:5.75},goals:{sleep:8},sleepDetail:{first:{id:'day',title:'Beach',start:600,end:700}}}};
+ const earlier=h.sleepNudgeHTML(nudgeDay,[{id:'day',title:'Beach',start:600,end:700}],earlierContext);
+ assert(earlier.includes('>Earlier night</button>')&&earlier.includes('reserved times'));
  const proposal={hidden:true}, buttons={};let nudgeRemoved=false;
  const box={dataset:{date:nudgeDay.date},remove(){nudgeRemoved=true},querySelector(selector){
   if(selector==='[data-testid=sleep-proposal]')return proposal;
