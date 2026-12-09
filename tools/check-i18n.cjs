@@ -104,7 +104,7 @@ for (const text of lookedUp) {
 }
 const baselinePath = path.join(root, 'tools/i18n-baseline.json');
 let englishStrings = 0;
-for (const file of files.filter(f => f.includes('/js/'))) {
+for (const file of files.filter(f => f.includes('/js/') || f.endsWith('index.html'))) {
   const text = fs.readFileSync(file, 'utf8');
   const covered = new Set();
   for (const m of text.matchAll(/(?:\btx|\.phrase|\bt|\bbtn|\bheading|\bsubheading|\blabelText)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
@@ -121,6 +121,7 @@ for (const file of files.filter(f => f.includes('/js/'))) {
     if (text.includes("tx('" + val.replace(/'/g, "\\'") + "'") || text.includes('tx("' + val + '"')) continue;
     englishStrings++;
   }
+  if (file.endsWith('index.html')) continue;
   for (const m of text.matchAll(/>([A-Za-z][^<>{}\n]{2,80})</g)) {
     const raw = m[1].trim();
     if (!phraseKeys.has(raw)) continue;
@@ -130,9 +131,9 @@ for (const file of files.filter(f => f.includes('/js/'))) {
   }
 }
 const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
-if (!baseline) {
-  fs.writeFileSync(baselinePath, JSON.stringify({englishStrings}, null, 2) + '\n');
-  console.log('wrote baseline', englishStrings);
+if (!baseline || typeof baseline.englishStrings !== 'number') {
+  console.error('missing tools/i18n-baseline.json');
+  process.exit(1);
 } else if (englishStrings !== baseline.englishStrings) {
   console.error('hardcoded English is', englishStrings, 'baseline', baseline.englishStrings);
   fail++;
