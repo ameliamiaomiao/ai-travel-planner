@@ -204,17 +204,19 @@
         var old=state.plan.days,dates=[];
         for(var i=0;i<n;i++)dates.push(shiftISO(start,i));
         var logistics=function(it){return it&&(it.kind==='flight'||it.kind==='travel'||it.kind==='stay'||it.flight||/check[- ]?in|check[- ]?out|airport|land at|\bhnl\b|depart/i.test(it.title||''));};
-        var first=cloneData(old[0]),last=cloneData(old[old.length-1]);
+        // Keep the day's original identity so dive-day and Diamond Head rules follow the content, not the new calendar date.
+        function carry(src){var day=cloneData(src);day.sourceDate=src.sourceDate||src.date;day.theme='';return day;}
+        var first=carry(old[0]),last=carry(old[old.length-1]);
         first.items=(first.items||[]).filter(logistics);
         last.items=(last.items||[]).filter(logistics);
         var middle=old.slice(1,-1);
         var days=dates.map(function(date,i){
-            if(n===1){var both=cloneData(first);both.date=date;both.theme='';both.items=first.items.concat(last.items.filter(function(it){return !first.items.some(function(have){return have.id&&have.id===it.id;});}));return both;}
-            if(i===0){var arrive=cloneData(first);arrive.date=date;arrive.theme='';return arrive;}
-            if(i===n-1){var home=cloneData(last);home.date=date;home.theme='';return home;}
+            if(n===1){var both=cloneData(first);both.date=date;both.items=first.items.concat(last.items.filter(function(it){return !first.items.some(function(have){return have.id&&have.id===it.id;});}));return both;}
+            if(i===0){var arrive=cloneData(first);arrive.date=date;return arrive;}
+            if(i===n-1){var home=cloneData(last);home.date=date;return home;}
             var src=middle[i-1];
             if(!src)return {date:date,theme:'',items:[],unscheduled:[]};
-            var day=cloneData(src);day.date=date;day.theme='';return day;
+            var day=carry(src);day.date=date;return day;
         });
         if(!days.length)return;
         var planId=state.plan.id,key='gonow:daybuilder:'+planId,stored=read(key,null),nextStored=null;
@@ -2066,8 +2068,11 @@
             if(/^(uber|lyft|taxi|shuttle|walk)\b/i.test(it.title||''))return false;
             return true;
         }).map(function(it){
-            var title=String(it.title||'').replace(/\s*[—–].*$/,'').replace(/\s*\([^)]*\)/g,'').trim();
-            if(it.flight||/land at|arriv/i.test(title))return it.flight&&/depart|return|flight \(add/i.test(title)?'Fly home':'Arrival';
+            var raw=String(it.title||'');
+            var title=raw.replace(/\s*[—–].*$/,'').replace(/\s*\([^)]*\)/g,'').trim();
+            var tripDays=state.plan&&state.plan.days||[];
+            var flyHome=tripDays.length>1&&day.date===tripDays[tripDays.length-1].date;
+            if(it.flight||/land at|arriv/i.test(raw))return (flyHome||/depart|return|flight\s*\(\s*add/i.test(raw))?'Fly home':'Arrival';
             if(/check[- ]?in/i.test(title))return 'Check in';
             if(/check[- ]?out/i.test(title))return 'Check out';
             return title;

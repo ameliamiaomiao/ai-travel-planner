@@ -219,7 +219,8 @@ function buildSuggested(date) {
             if (minutes) item.duration = minutes[2] ? Math.round(((+minutes[1] + +minutes[2]) / 2) / 5) * 5 : +minutes[1];
         }
     });
-    if (date === '2026-11-26' && items.length > 12) {
+    const identity = day.sourceDate || date;
+    if (identity === '2026-11-26' && items.length > 12) {
         // Morning source ranges use the upper end, except the documented 2 PM return.
         const morningDurations = [15, 90, 20, 70, 15, 150, 60];
         items.forEach((item, index) => {
@@ -248,7 +249,7 @@ function buildSuggested(date) {
         items[items.findIndex(i => i.id === 'lamer')].prepBlock = items.find(i => i.kind === 'prep');
         items = items.filter(i => i.kind !== 'prep');
     }
-    if (date === '2026-11-27' && items.length >= 9) {
+    if (identity === '2026-11-27' && items.length >= 9) {
         // Dive, Ala Moana, hotel prep, then the locked 6:00–8:00 PM Senia booking.
         const [ride, dive, lunch, shop, toHotel, prep, toDinner, dinner, home] = items;
         [[ride, 30], [dive, 180], [lunch, 40], [shop, 175]].forEach(([item, minutes]) => { item.duration = minutes; });
@@ -818,7 +819,7 @@ function mount(root, ctx = {}) {
         const transport = ['travel','flight'].includes(i.kind) || i.flight;
         const flightDirection=i.flightDirection||(i.flight?(on===sourcePlan().days[0].date?'arrival':'return'):null);
         const flightEdit= !tray&&!print&&(flightDirection||(i.id==='pick-airport'&&!sourcePlan().days.find(d=>d.date===on)?.items.some(i=>i.kind==='flight')));
-        const cardFlightTime = on === '2026-11-25' ? (i.manualTime && i.preferred != null ? clock(i.preferred) : '') : flightTime;
+        const cardFlightTime = on === sourcePlan().days[0]?.date ? (i.manualTime && i.preferred != null ? clock(i.preferred) : '') : flightTime;
         const transportType = i.flight || /flight|land at|airport/i.test(i.title) ? 'plane' : /\b(uber|lyft|taxi|rideshare)\b/i.test(i.title) ? 'car' : /\bshuttle\b/i.test(i.title) ? 'shuttle' : /bus/i.test(i.title) ? 'bus' : 'car';
         const paths = {plane:'M2 13l8-3V3l2-1 2 1v7l8 3v2l-8-1v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 1Z',car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3'};
         const transportIcon = `<svg class="transport-icon" data-transport-icon="${transportType}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${paths[transportType]}"/></svg>`;
@@ -1103,8 +1104,23 @@ function mount(root, ctx = {}) {
             if(end!==null && end<=start){note.textContent='End must be after start';return;}
             const item={id:'custom-'+Date.now(),title,preferred:start,duration:end===null?60:end-start,estimate:end===null,place:form.elements.place.value.trim()||'Other',locked:form.elements.booked.checked,booked:form.elements.booked.checked,custom:true,manualTime:true};
             if(block(item,date,on=>addToDay(on,{...item,time:clock(start)}),dialog))return;
-            const d=current(),at=d.items.findIndex(i=>(i.preferred ?? 1440)>start);
-            d.items.splice(at<0?d.items.length:at,0,item);
+            const d=current();
+            const planDays=sourcePlan().days||[],firstDay=planDays[0]&&planDays[0].date===date,lastDay=planDays.length>1&&planDays[planDays.length-1].date===date;
+            const anchor=i=>!!(i&&(i.flight||i.kind==='flight'||i.kind==='stay'||/check[- ]?in|check[- ]?out|airport|\bhnl\b|depart/i.test(i.title||'')));
+            if(firstDay){
+                let after=0;d.items.forEach((i,idx)=>{if(anchor(i))after=idx+1;});
+                let at=d.items.length;for(let i=after;i<d.items.length;i++){if(d.items[i].preferred!=null&&d.items[i].preferred>start){at=i;break;}}
+                d.items.splice(at,0,item);
+            }else if(lastDay){
+                const flight=d.items.find(i=>i.flight||i.kind==='flight'||/flight|\bhnl\b|depart/i.test(i.title||''));
+                const depart=flight&&flight.preferred!=null&&!flight.textTime?flight.preferred:10*60;
+                const fi=flight?d.items.indexOf(flight):d.items.length;
+                if(start>=depart){item.overlapNote='This is after your flight';d.items.splice(fi+1,0,item);}
+                else {let at=fi;for(let i=0;i<fi;i++){if(d.items[i].preferred!=null&&d.items[i].preferred>start){at=i;break;}}d.items.splice(at,0,item);}
+            }else{
+                const at=d.items.findIndex(i=>(i.preferred ?? 1440)>start);
+                d.items.splice(at<0?d.items.length:at,0,item);
+            }
             // Use displayed intervals, including bookings with derived times.
             const overlap=overlaps(lastResult.items,start,item.duration,item.id).find(i=>i.locked);
             if(overlap)item.overlapNote='Overlaps '+venue(overlap);
@@ -1470,7 +1486,7 @@ function mount(root, ctx = {}) {
         const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-flight-conflict-edit]');
         if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
         const flightButton=e.target.closest('[data-testid=add-flight-time]');
-        if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date==='2026-11-25'?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
+        if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date===sourcePlan().days[0]?.date?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
         if (suppressClick) { suppressClick = false; if (e.target.closest('[data-db-id]')) return; }
         const anchor = e.target.closest('a[href^="#item-"]');
         const href = anchor && anchor.getAttribute && anchor.getAttribute('href');
@@ -1587,7 +1603,7 @@ function mount(root, ctx = {}) {
         if (e.target.matches('[data-testid=db-flight-time]')) {
             const [h, m] = e.target.value.split(':').map(Number);
             if(!Number.isFinite(h)||!Number.isFinite(m))return;
-            if(date==='2026-11-25'){const item=current().items.find(i=>i.flight);Object.assign(item,{preferred:h*60+m,manualTime:true});}
+            if(date===sourcePlan().days[0]?.date){const item=current().items.find(i=>i.flight);Object.assign(item,{preferred:h*60+m,manualTime:true});}
             else flightTime = clock(h * 60 + m);
             if(ctx.flightAnswers){const a=ctx.flightAnswers;window.GoNowFlights?.migrate(a);a[date===sourcePlan().days[0].date?'arrivalTime':'returnTime']=e.target.value;ctx.saveFlights?.(a);}
             save(); render(); root.querySelector('[data-testid=add-flight-time]').focus(); announce('Flight time updated');
