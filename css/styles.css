@@ -2382,8 +2382,8 @@ html.reduce-motion button:active{transform:none!important}
 .ai-foot .ai-voice-row select{min-height:44px;font-size:14px}
 .ai-foot .ai-voice-row [role=status],.ai-foot .ai-voice-row [data-testid$=voice-unsupported]{flex-basis:auto;font-size:13px}
 .ai-foot .ai-voice-row [role=status]:empty{display:none}
-.ai-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:13px;color:var(--ink-2);min-height:20px}
-.ai-status .ai-status-text{flex:1 1 12em;min-width:0}
+.ai-status{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin:0;font-size:13px;color:var(--ink-2);min-height:20px}
+.ai-status .ai-status-text{flex:1 1 auto;min-width:min(100%,16em)}
 .ai-undo{flex:0 0 auto;flex-shrink:0;white-space:nowrap;box-sizing:border-box;min-height:24px;margin:0;padding:4px 8px;border:1px solid var(--accent);border-radius:10px;background:transparent;color:var(--accent);font:500 12px/1.2 var(--font-ui);cursor:pointer}
 .ai-undo:hover:not(:disabled){background:var(--card-2);color:var(--accent)}
 .ai-undo:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
