@@ -108,7 +108,7 @@
     function creditHTML(credit) {
         if(!credit) return '';
         var source=credit.source||'Pexels';
-        return '<span class="image-label">'+icon('info')+' Photo: <a href="'+esc(safeHref(credit.photoUrl))+'" target="_blank" rel="noopener">'+esc(credit.photographer)+'</a> / '+esc(source)+'</span>';
+        return '<span class="image-label" data-user-content>'+icon('info')+' Photo: <a href="'+esc(safeHref(credit.photoUrl))+'" target="_blank" rel="noopener">'+esc(credit.photographer)+'</a> / '+esc(source)+'</span>';
     }
     function photo(src, alt, cls, caption) {
         if(window.GoNowPlaceSource&&GoNowPlaceSource.photoSrc)src=GoNowPlaceSource.photoSrc(src);
@@ -121,7 +121,7 @@
     }
     function creditsScreen() {
         view.innerHTML='<div class="shell">'+heading('Photo credits', 'Any-city picks use Google Places photos (credited to each photographer), destination photos are from Pexels, and built-in activities use Wikimedia Commons.')+btn('← Back', 'credits-back', 'outline')+'<div class="credits-grid">'+window.PHOTO_CREDITS.map(function(c) {
-            return'<article class="card credit-card">'+photo('images/'+c.id+'.jpg', c.alt)+'<h2>'+esc(c.alt)+'</h2><p>'+esc(c.photographer)+'</p><div class="row"><a href="'+esc(safeHref(c.photoUrl))+'" target="_blank" rel="noopener">'+(c.source||'Source')+' ↗</a><a href="'+esc(safeHref(c.licenseUrl))+'" target="_blank" rel="noopener">'+esc(c.license)+' ↗</a></div></article>';
+            return'<article class="card credit-card" data-user-content>'+photo('images/'+c.id+'.jpg', c.alt)+'<h2>'+esc(c.alt)+'</h2><p>'+esc(c.photographer)+'</p><div class="row"><a href="'+esc(safeHref(c.photoUrl))+'" target="_blank" rel="noopener">'+(c.source||'Source')+' ↗</a><a href="'+esc(safeHref(c.licenseUrl))+'" target="_blank" rel="noopener">'+esc(c.license)+' ↗</a></div></article>';
         }).join('')+'</div></div>';
         on('credits-back', function() {
             go(state.creditsFrom||'start');
@@ -430,9 +430,14 @@
     function timeDiffLine(){
         var tz=destinationZone(),j=window.GoNowJetlag;if(!tz||!j||state.answers.mode==='local')return 'Times shown are local';
         var h=homeBase(j);if(!h)return 'Times shown are local';var date=(state.plan&&state.plan.start)||state.answers.start||new Date().toISOString().slice(0,10),d=j.offset(date,tz)-j.offset(date,h.tz);
-        if(!d)return 'Same time as '+h.name;
         var known=Engine.matchDestination(state.answers.destination),name=known.id==='oahu'?'Honolulu':known.id!=='custom'?known.name:String(state.answers.destination||'Your destination').split(',')[0].trim();
         var hrs=Math.abs(d)/60,text=(hrs%1?String(Math.round(hrs*10)/10):String(hrs))+(hrs===1?' hr':' hrs');
+        if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'){
+            var place=window.GoNowI18n.phrase(name), home=window.GoNowI18n.phrase(h.name);
+            if(!d)return '和'+home+'同一时间';
+            return place+'比'+home+(d<0?'晚':'早')+(hrs%1?String(Math.round(hrs*10)/10):String(hrs))+'小时';
+        }
+        if(!d)return 'Same time as '+h.name;
         return name+' is '+text+(d<0?' behind ':' ahead of ')+h.name;
     }
     function flightEstimateLine(){
@@ -440,6 +445,7 @@
         var date=(state.plan&&state.plan.start)||a.start||'2026-11-25',est=j.flightEstimate(a.origin||'',a.destination||'',date);
         if(!est)return '';
         var pretty=function(n){return (n%1?String(n):String(n))+(n===1?' hr':' hrs');};
+        if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return '飞行时间 · 空中 '+(est.air%1?String(est.air):String(est.air))+' 小时 · 从出门到到达 '+(est.door%1?String(est.door):String(est.door))+' 小时';
         return 'Flight estimate · '+pretty(est.air)+' in the air · '+pretty(est.door)+' door to door';
     }
     function readTrips(){try{var list=JSON.parse(localStorage.getItem(TRIPS));return Array.isArray(list)?list.filter(function(t){return t&&typeof t==='object'&&typeof t.id==='string';}):[];}catch(e){return [];}}
@@ -991,22 +997,21 @@
         function voiceGet(id){return get(prefix+id);}
         if(voiceCleanup)voiceCleanup();
         var field=get(fieldId||'mustdos'), Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-        field.closest('label').insertAdjacentHTML('afterend','<div class="voice-controls"><button type="button" data-testid="'+prefix+'voice-btn" aria-pressed="false" aria-label="Start voice input">Voice input</button><label>Language <select data-testid="'+prefix+'voice-lang"><option value="en-US">English</option><option value="zh-CN">中文</option></select></label><span data-testid="'+prefix+'voice-status" role="status" aria-live="polite"></span></div>');
-        var button=voiceGet('voice-btn'), lang=voiceGet('voice-lang'), status=voiceGet('voice-status'), recognition, listening=false;
+        field.closest('label').insertAdjacentHTML('afterend','<div class="voice-controls"><button type="button" data-testid="'+prefix+'voice-btn" aria-pressed="false" aria-label="Start voice input">Voice input</button><span data-testid="'+prefix+'voice-status" role="status" aria-live="polite"></span></div>');
+        var button=voiceGet('voice-btn'), status=voiceGet('voice-status'), recognition, listening=false;
         if(opts.icon){button.innerHTML=opts.icon;button.setAttribute('aria-label','Speak your change');}
         if(opts.place)opts.place(button,button.closest('.voice-controls'));
-        var choice;try{choice=localStorage.getItem(KEY+'voice-lang');}catch(e){}
-        lang.value=['en-US','zh-CN'].includes(choice)?choice:(navigator.language||'').toLowerCase().startsWith('zh')?'zh-CN':'en-US';
-        lang.onchange=function(){try{localStorage.setItem(KEY+'voice-lang',lang.value);}catch(e){}};
+        function speechLang(){return (window.GoNowI18n&&window.GoNowI18n.voiceLang())||((navigator.language||'').toLowerCase().startsWith('zh')?'zh-CN':'en-US');}
         function reset(){listening=false;button.setAttribute('aria-pressed','false');button.setAttribute('aria-label',opts.icon?'Speak your change':'Start voice input');button.classList.remove('is-listening');if(opts.icon)button.innerHTML=opts.icon;else button.textContent='Voice input';}
         function voiceFail(message){reset();status.textContent=message;}
-        function applyHeard(text){if(!field.isConnected||!text)return;if(opts.replace)field.value=text;else if(field.value.indexOf(text)<0)field.value+=(field.value.trim()?(recognition&&recognition.lang==='zh-CN'?'，':', '):'')+text;field.dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Heard you. Applying…';if(opts.onFinal)setTimeout(opts.onFinal,0);}
+        function applyHeard(text){if(!field.isConnected||!text)return;if(opts.replace)field.value=text;else if(field.value.indexOf(text)<0)field.value+=(field.value.trim()?(speechLang()==='zh-CN'?'，':', '):'')+text;field.dispatchEvent(new Event('input',{bubbles:true}));status.textContent='Heard you. Applying…';if(opts.onFinal)setTimeout(opts.onFinal,0);}
         voiceCleanup=function(){if(recognition){recognition._userStop=true;recognition.onresult=recognition.onerror=recognition.onend=null;try{recognition.abort();}catch(e){}}reset();};
+        window.__gonowAbortVoice=voiceCleanup;
         if(!Recognition||!window.isSecureContext){var voiceWrap=button.closest('.voice-controls');if(voiceWrap)voiceWrap.hidden=true;return;}
         button.onclick=function(){
             if(listening){if(Date.now()-(recognition._startedAt||0)<450)return;var heard=(field.value||recognition._interim||'').trim(),already=!!recognition._applied;recognition._userStop=true;try{recognition.stop();}catch(e){}reset();if(!already&&heard)applyHeard(heard);else if(!already)status.textContent='Nothing heard. Type your change and press send.';return;}
             function begin(){
-                recognition=new Recognition();recognition.lang=lang.value;recognition.interimResults=true;recognition.continuous=false;recognition._startedAt=Date.now();recognition._interim='';
+                recognition=new Recognition();recognition.lang=speechLang();recognition.interimResults=true;recognition.continuous=false;recognition._startedAt=Date.now();recognition._interim='';
                 var heardFinal=false,failed=false;
                 recognition.onresult=function(event){if(!field.isConnected)return;var interim=[];
                     for(var i=event.resultIndex;i<event.results.length;i++){var result=event.results[i],text=result[0].transcript.trim();if(result.isFinal&&text){heardFinal=true;recognition._interim='';if(!recognition._applied){recognition._applied=true;applyHeard(text);}}else if(text)interim.push(text);}
@@ -1942,7 +1947,7 @@
         html+='</section>';
         return html;
     }
-    function feelVoiceHTML(prefix){return '<div class="voice-controls"><button type="button" data-testid="'+prefix+'-mic" aria-pressed="false">Hold to speak</button><label>Language<select data-testid="'+prefix+'-lang"><option value="en-US">English</option><option value="zh-CN">中文</option></select></label><span role="status" aria-live="polite" data-testid="'+prefix+'-status"></span><span class="voice-interim muted" data-testid="'+prefix+'-interim"></span></div>';}
+    function feelVoiceHTML(prefix){return '<div class="voice-controls"><button type="button" data-testid="'+prefix+'-mic" aria-pressed="false">Hold to speak</button><span role="status" aria-live="polite" data-testid="'+prefix+'-status"></span><span class="voice-interim muted" data-testid="'+prefix+'-interim"></span></div>';}
     function bindFeel(scope,items){
         clearFeelVoices();
         scope.querySelectorAll('[data-testid=day-feel]').forEach(function(box){
@@ -1969,10 +1974,10 @@
     }
     function bindFeelVoice(box,prefix){
         var b=box.querySelector('[data-testid='+prefix+'-mic]');if(!b)return;
-        var status=box.querySelector('[data-testid='+prefix+'-status]'),field=box.querySelector('[data-testid='+prefix+'-text]'),lang=box.querySelector('[data-testid='+prefix+'-lang]'),R=window.SpeechRecognition||window.webkitSpeechRecognition,r,listening=false,pointer=false,pressedAt=0,wasListening=false;
+        var status=box.querySelector('[data-testid='+prefix+'-status]'),field=box.querySelector('[data-testid='+prefix+'-text]'),R=window.SpeechRecognition||window.webkitSpeechRecognition,r,listening=false,pointer=false,pressedAt=0,wasListening=false;
         function reset(){listening=false;b.setAttribute('aria-pressed','false');b.classList.remove('is-listening');b.textContent='Hold to speak';}
         function stop(){if(listening){r.stop();reset();status.textContent='Voice input stopped.';}}
-        function start(){if(listening)return;if(!R){status.textContent='Voice input needs Chrome, Edge or Safari.';return;}r=new R();r.lang=lang.value;r.interimResults=true;r.continuous=false;
+        function start(){if(listening)return;if(!R){status.textContent='Voice input needs Chrome, Edge or Safari.';return;}r=new R();r.lang=(window.GoNowI18n&&window.GoNowI18n.voiceLang())||'en-US';r.interimResults=true;r.continuous=false;
             r.onresult=function(e){if(!field.isConnected)return;var interim=box.querySelector('[data-testid='+prefix+'-interim]');interim.textContent='';for(var j=e.resultIndex;j<e.results.length;j++)if(!e.results[j].isFinal)interim.textContent+=e.results[j][0].transcript;for(var i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){field.value+=(field.value?' ':'')+e.results[i][0].transcript;field.dispatchEvent(new Event('input',{bubbles:true}));}status.textContent=listening?'Listening…':'Voice input added.';};
             r.onerror=function(e){status.textContent=({'not-allowed':'Microphone permission was blocked.','no-speech':'No speech heard. Try again.',network:'Voice input network error. Try again.'})[e.error]||'Voice input could not start. Try again.';reset();};r.onend=function(){reset();if(status.textContent==='Listening…')status.textContent='Voice input ended.';};
             listening=true;b.setAttribute('aria-pressed','true');b.classList.add('is-listening');b.textContent='Listening…';status.textContent='Listening…';try{r.start();}catch(e){reset();status.textContent='Voice input could not start. Try again.';}
@@ -2082,7 +2087,7 @@
             return title;
         }).filter(Boolean);
         named=named.filter(function(title,index){return named.indexOf(title)===index;}).slice(0,4);
-        if(named.length)return named.join(', ');
+        if(named.length)return named.map(function(title){return window.GoNowI18n?window.GoNowI18n.phrase(title):title;}).join(', ');
         var fly=(items||[]).some(function(it){return it&&(it.flight||/airport|\bhnl\b|land at|depart/i.test(it.title||''));});
         if(fly)return state.plan&&state.plan.days&&day.date===state.plan.days[state.plan.days.length-1].date&&day.date!==state.plan.days[0].date?'Fly home':'Arrive';
         return '';

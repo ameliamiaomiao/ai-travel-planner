@@ -158,17 +158,108 @@
     if (el.closest && el.closest('[data-user-content],script,style,textarea')) return true;
     return false;
   }
+  var PATTERNS = [
+    [/^Walk · (\d+) min$/, '步行 · $1 分钟'],
+    [/^Uber · (\d+) min$/, 'Uber · $1 分钟'],
+    [/^Shuttle · (\d+) min$/, '班车 · $1 分钟'],
+    [/^Bus · (\d+) min$/, '公交 · $1 分钟'],
+    [/^Day (\d+)$/, '第 $1 天'],
+    [/^Day (\d+) · nothing planned$/, '第 $1 天 · 还没有安排'],
+    [/^(\d+) heads-up$/, '$1 条提醒'],
+    [/^All clear$/, '没有需要留意的事'],
+    [/^~?(\d+) min$/, '$1 分钟'],
+    [/^\+(\d+) min$/, '+$1 分钟'],
+    [/^Saved on this device\.?$/, '已保存在这台设备上'],
+    [/^Saved on this device\. Sign in to sync\.?$/, '已保存在这台设备上。登录后可以同步。'],
+    [/^Photo credits$/, '图片来源'],
+    [/^Sign in$/, '登录'],
+    [/^Sign out$/, '退出登录'],
+    [/^Home$/, '首页'],
+    [/^Community$/, '社区'],
+    [/^Profile$/, '我的'],
+    [/^Cancel$/, '取消'],
+    [/^Close$/, '关闭'],
+    [/^Save$/, '保存'],
+    [/^Add$/, '添加'],
+    [/^Keep$/, '保留'],
+    [/^Reset$/, '恢复'],
+    [/^Yours$/, '你的时间'],
+    [/^Arrival$/, '抵达'],
+    [/^Return$/, '返程'],
+    [/^Fly home$/, '返程'],
+    [/^List$/, '列表'],
+    [/^Map$/, '地图'],
+    [/^Edit$/, '编辑'],
+    [/^Swap$/, '换成别的'],
+    [/^Remove$/, '移除'],
+    [/^Locked$/, '已锁定'],
+    [/^Booked$/, '已预订'],
+    [/^auto$/, '自动'],
+    [/^est\.$/, '估计'],
+    [/^Draft$/, '草稿'],
+    [/^Confirmed$/, '已确认'],
+    [/^Follow the site$/, '跟随网站'],
+    [/^English$/, '英文'],
+    [/^Undo$/, '撤销'],
+    [/^↶ Undo$/, '↶ 撤销'],
+    [/^Change undone$/, '已撤销这次修改']
+  ];
   function localizeText(s) {
     var next = phrase(s);
     if (next !== s) return next;
-    if (lang !== 'zh-Hans') return s;
-    var bag = phrases[lang] || {};
-    var out = s;
-    var names = Object.keys(bag).filter(function (k) { return k.length > 2 && bag[k] !== k; }).sort(function (a, b) { return b.length - a.length; });
-    for (var i = 0; i < names.length && out === s; i++) {
-      if (out.indexOf(names[i]) >= 0 && names[i].length >= 8) out = out.split(names[i]).join(bag[names[i]]);
+    if (lang === 'zh-Hans') {
+      var trimmed = s.replace(/\s+/g, ' ').trim();
+      for (var p = 0; p < PATTERNS.length; p++) {
+        if (PATTERNS[p][0].test(trimmed)) return trimmed.replace(PATTERNS[p][0], PATTERNS[p][1]);
+      }
+      var bag = phrases[lang] || {};
+      var keys = Object.keys(bag).filter(function (k) { return k.length >= 20 && bag[k] && bag[k] !== k; }).sort(function (a, b) { return b.length - a.length; });
+      var woven = trimmed;
+      keys.forEach(function (k) { if (woven.indexOf(k) >= 0) woven = woven.split(k).join(bag[k]); });
+      var bits = [
+        ['Locked time — unlock to move', '已锁定时间——解锁后才能移动'],
+        ['Locked booking — times are fixed', '已锁定预订——时间不能改'],
+        ['Last year on this date · not a forecast', '去年的这一天 · 不是预报'],
+        ['· verify before booking', ' · 预订前请再核对'],
+        ['No verified activity photo.', '没有经过核对的活动照片。'],
+        ['Meal pick · Local area', '用餐选择 · 附近'],
+        ['Meal pick · Near hotel', '用餐选择 · 酒店附近'],
+        ['Edit time:', '修改时间：'],
+        ['Details for ', '详情：'],
+        ['Move up ', '上移 '],
+        ['Move down ', '下移 '],
+        ['More actions for ', '更多操作：'],
+        ['Unlock time — ', '解锁时间——'],
+        ['Unlock time', '解锁时间'],
+        ['Speak your change', '说出你的修改'],
+        ['Apply change', '应用修改'],
+        ['Ask AI to change your plan…', '让 AI 调整你的计划…'],
+        ['Change your plan with AI', '用 AI 调整你的计划'],
+        [' with AI', ''],
+        [' to ', ' 到 '],
+        ['GoNow home', 'GoNow 首页'],
+        ['Choose add-own-start', '选择开始时间'],
+        ['Choose add-own-end', '选择结束时间'],
+        ['Lock ', '锁定 '],
+        ['Remove from day ', '从这一天移除 '],
+        ['Choose time', '选择时间'],
+        ['Diamond Head', '钻石头山'],
+        ['Twin Fin, 2570 Kalākaua (Kualoa shuttle stop)', '双鳍餐厅，卡拉卡乌阿大道2570号（库阿洛亚班车站）'],
+        ['Kualoa Ranch', '库阿洛亚牧场'],
+        ['Kahala palms', '卡哈拉椰树'],
+        ['the Kahala', '卡哈拉'],
+        ['Walk ~10 min', '步行约10分钟'],
+        ['Walk ~5 min', '步行约5分钟']
+      ];
+      var out = woven;
+      bits.forEach(function (pair) { if (out.indexOf(pair[0]) >= 0) out = out.split(pair[0]).join(pair[1]); });
+      if (/planned, goal/.test(out)) {
+        out = out.replace(/Sleep /g, '睡眠 ').replace(/Movement /g, '活动 ').replace(/Recovery /g, '恢复 ').replace(/ planned, goal /g, '，目标 ').replace(/ min/g, '分钟').replace(/, usual bedtime /g, '，通常睡觉 ');
+      }
+      if (out !== trimmed) return out;
     }
-    return out;
+    if (lang !== 'zh-Hans') return s;
+    return s;
   }
   function localize(rootNode) {
     var scope = rootNode || (typeof document !== 'undefined' ? document.body : null);
@@ -315,8 +406,13 @@
   function voiceLang() {
     var choice = '';
     try { choice = localStorage.getItem('gonow:voice-lang') || ''; } catch (e) {}
+    var site = metaOf(lang).speech || 'en-US';
+    if (choice === site) {
+      try { localStorage.removeItem('gonow:voice-lang'); } catch (e) {}
+      choice = '';
+    }
     if (choice === 'en-US' || choice === 'zh-CN') return choice;
-    return metaOf(lang).speech || 'en-US';
+    return site;
   }
   function noteOk(text) {
     var s = String(text || '');
