@@ -27,8 +27,7 @@
     for (var i = 0; i < list.length; i++) {
       var tag = String(list[i] || '').toLowerCase().replace(/_/g, '-');
       if (!tag) continue;
-      if (tag === 'zh-tw' || tag === 'zh-hk' || tag === 'zh-mo' || tag.indexOf('zh-hant') === 0) continue;
-      if (tag === 'zh' || tag === 'zh-cn' || tag === 'zh-sg' || tag.indexOf('zh-hans') === 0) return 'zh-Hans';
+      if (tag === 'zh' || tag === 'zh-cn' || tag === 'zh-sg' || tag === 'zh-tw' || tag === 'zh-hk' || tag === 'zh-mo' || tag.indexOf('zh-hans') === 0 || tag.indexOf('zh-hant') === 0) return 'zh-Hans';
       if (tag === 'en' || tag.indexOf('en-') === 0) return 'en';
     }
     return 'en';
@@ -167,6 +166,21 @@
     [/^Bus · (\d+) min$/, '公交 · $1 分钟'],
     [/^Day (\d+)$/, '第 $1 天'],
     [/^Traveler (\d+)'s age$/, '第 $1 位的年龄'],
+    [/^Upcoming · (\d+) days$/, '还有 $1 天'],
+    [/^Trip prep · (\d+) left$/, '出行准备 · 还剩 $1 项'],
+    [/^Trip prep · All set$/, '出行准备 · 都齐了'],
+    [/^You share · (\d+)$/, '你在分享 · $1 人'],
+    [/^Group · (\d+)$/, '群组 · $1 人'],
+    [/^Drafts · (\d+)$/, '草稿 · $1'],
+    [/^Confirmed · (\d+)$/, '已确认 · $1'],
+    [/^Before you go · (\d+) to do$/, '出发前 · 还有 $1 项'],
+    [/^(\d+) people · with (.+)$/, '$1 人 · 和 $2 一起'],
+    [/^More options for (.+)$/, function (_, name) { return phrase(name) + ' 的更多操作'; }],
+    [/^Delete your (.+) trip\?$/, '删除「$1」这趟行程？'],
+    [/^Waiting for (.+) to check out$/, '等 $1 结账'],
+    [/^(\d+) change waiting to sync$/, '还有 $1 处修改等待同步'],
+    [/^(\d+) changes waiting to sync$/, '还有 $1 处修改等待同步'],
+    [/^(.+) suggests (.+) for (.+)$/, function (_, a, b, c) { var mid = phrase(b); var place = root.GoNowBusiness ? root.GoNowBusiness.display(c, lang) : phrase(c); return a + ' 建议' + mid + '：「' + place + '」'; }],
     [/^Day (\d+) · nothing planned$/, '第 $1 天 · 还没有安排'],
     [/^(\d+) heads-up$/, '$1 条提醒'],
     [/^All clear$/, '没有需要留意的事'],
@@ -211,6 +225,8 @@
     if (text == null) return text;
     var s = String(text);
     if (lang === 'en') return s;
+    var trimmedEarly = s.replace(/\s+/g, ' ').trim();
+    if (root.GoNowBusiness && root.GoNowBusiness.has(trimmedEarly)) return root.GoNowBusiness.display(trimmedEarly, lang);
     var bag = phrases[lang] || {};
     if (Object.prototype.hasOwnProperty.call(bag, s)) return bag[s];
     var trimmed = s.replace(/\s+/g, ' ').trim();
@@ -326,7 +342,7 @@
   }
   function canonLang(value) {
     var tag = String(value || '').toLowerCase().replace(/_/g, '-');
-    if (tag === 'zh' || tag === 'zh-cn' || tag === 'zh-sg' || tag === 'zh-hans' || tag.indexOf('zh-hans') === 0) return 'zh-Hans';
+    if (tag === 'zh' || tag === 'zh-cn' || tag === 'zh-sg' || tag === 'zh-tw' || tag === 'zh-hk' || tag === 'zh-mo' || tag === 'zh-hans' || tag.indexOf('zh-hans') === 0 || tag.indexOf('zh-hant') === 0) return 'zh-Hans';
     if (tag === 'en' || tag.indexOf('en-') === 0) return 'en';
     return '';
   }
@@ -375,7 +391,7 @@
     t: t, th: th, has: has, setLang: setLang, negotiate: negotiate, onChange: onChange, apply: apply,
     date: date, dateRange: dateRange, weekday: weekday, time: time, timeRange: timeRange, money: money, number: number, list: list,
     tempF: tempF, miles: miles, phrase: phrase, item: item, placeName: placeName, add: add, addContent: addContent, addPhrases: addPhrases,
-    meta: function () { return metaOf(lang); }, voiceLang: voiceLang, noteOk: noteOk, mountToggle: mountToggle, boot: boot
+    meta: function () { return metaOf(lang); }, voiceLang: voiceLang, noteOk: noteOk, mountToggle: mountToggle, boot: boot, canon: canonLang
   };
   root.GoNowI18n = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

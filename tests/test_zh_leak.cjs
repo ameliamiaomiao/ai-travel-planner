@@ -22,6 +22,7 @@ BRANDS.sort((a, b) => b.length - a.length);
 function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function englishLeft(text) {
   let rest = String(text).replace(/^(aria-label|placeholder|title|alt)=/, '');
+  rest = rest.replace(/（[^）]*）/g, ' ');
   if (rest.trim() === 'HA 11') return '';
   if (/^[\w.-]+\.(com|gov|org|net)( ?↗)?$/.test(rest.trim())) return '';
   for (const brand of BRANDS) rest = rest.replace(new RegExp('(?<![A-Za-z])' + escapeRe(brand) + '(?![A-Za-z])', 'g'), ' ');
@@ -88,6 +89,8 @@ function startServer() {
     rawSeen[width] = rawSeen[width] || new Set();
     raw.forEach(item => rawSeen[width].add(item));
     leaksOf(raw).forEach(item => { found[width] = found[width] || []; found[width].push(name + ': ' + item); });
+    const forbidden = raw.filter(item => item.includes('火奴鲁鲁'));
+    if (forbidden.length) { found[width] = found[width] || []; found[width].push(name + ': 火奴鲁鲁'); }
   }
   async function waitFor(expr, label) {
     for (let i = 0; i < 40; i++) { if (await evalJs(expr)) return; await sleep(120); }
@@ -237,6 +240,73 @@ function startServer() {
       if (clear) { await sleep(200); await grab(width, 'prep-clear'); }
     }
   }
+  const stateReport = [];
+  function tripList(which) {
+    const draft = {id:'draft-1', destination:'Hawaii', title:'Hawaii', start:'2026-12-20', end:'2026-12-24', answers:{destination:'Hawaii', who:'couple', budget:2000, mode:'trip'}, plan:{id:'hawaii', title:'Hawaii', days:[{date:'2026-12-20', items:[]}]}, snapshot:null};
+    const ready = {id:'ready-1', destination:'Oahu', title:'Oahu', start:'2026-11-01', end:'2026-11-05', answers:{destination:'Oahu', who:'solo', budget:4000, mode:'trip', origin:'Los Angeles'}, plan:{id:'oahu-ready', title:'Oahu', days:[{date:'2026-11-01', items:[]}]}, snapshot:{at:'2026-10-01'}};
+    const soon = {id:'soon-1', destination:'Honolulu', title:'Honolulu', start:'2026-12-28', end:'2026-12-30', answers:{destination:'Honolulu', who:'friends', budget:1500, mode:'local'}, plan:{id:'hnl', title:'Honolulu', days:[{date:'2026-12-28', items:[]}]}, snapshot:{at:'2026-10-02'}};
+    return which === 'one' ? [draft] : [draft, ready, soon];
+  }
+  async function mockAccount(lang) {
+    const person = lang === 'zh-Hans' ? '小山' : 'Alex';
+    await evalJs(`(()=>{const real=window.goNowAccount; if(!real) return; const person=${JSON.stringify(person)};
+      Object.defineProperty(real,'user',{configurable:true,get(){return {uid:'alex',displayName:person,email:'alex@example.com'};}});
+      real.groupFor=id=>id==='ready-1'?{ownerId:'alex',memberIds:['alex','sam','lee']}:null;
+      real.groups=()=>[{id:'g1',tripId:'ready-1',title:'Oahu',start:'2026-11-01',end:'2026-11-05',owner:true,ownerName:person,members:3}];
+      real.owner=()=>true; real.signOut=()=>Promise.resolve(); real.saveProfile=()=>Promise.resolve();
+      real.storageSummary=()=>'Saved on this device'; real.pending=()=>0;
+      Object.defineProperty(real,'group',{configurable:true,get(){return {id:'g1',ownerId:'alex',ownerName:person,members:{alex:{name:person}},memberIds:['alex','sam','lee'],votes:{},suggestions:{s1:{name:person,itemId:'x',change:{action:'swap',title:'Matsumoto Shave Ice'}}}};}});
+      const btn=document.querySelector('[data-testid=sign-in],[data-testid=account-button]');
+      if(btn){btn.dataset.testid='account-button';}
+    })()`);
+  }
+  async function openState(lang, which) {
+    await evalJs('localStorage.clear()');
+    await evalJs('localStorage.setItem("gonow:trips", ' + JSON.stringify(JSON.stringify(tripList(which))) + ')');
+    await send('Page.navigate', {url: base + '?lang=' + lang + '&fast=1#home'});
+    await waitFor(`!!document.querySelector('[data-testid=dashboard]')`, 'dashboard ' + which);
+    await mockAccount(lang);
+    await evalJs(`window.__gonow && window.__gonow.go('home')`);
+    await sleep(250);
+  }
+  for (const lang of ['zh-Hans', 'en']) {
+    for (const width of [320, 390, 1280]) {
+      await send('Emulation.setDeviceMetricsOverride', {width, height: width < 700 ? 800 : 900, deviceScaleFactor: 1, mobile: width < 700});
+      for (const which of ['one', 'three']) {
+        await openState(lang, which);
+        if (lang === 'zh-Hans') {
+          const before = (found[width] || []).length;
+          const rawBefore = rawSeen[width] ? rawSeen[width].size : 0;
+          await grab(width, lang + '-dash-' + which);
+          stateReport.push(lang + ' ' + width + ' dash-' + which + ' raw ' + ((rawSeen[width] ? rawSeen[width].size : 0) - rawBefore) + ' filtered ' + ((found[width] || []).length - before));
+        } else {
+          const raw = await evalJs('(' + LEAK_JS + ')()');
+          const han = raw.filter(item => /[\u3400-\u9fff]/.test(item));
+          stateReport.push(lang + ' ' + width + ' dash-' + which + ' raw ' + raw.length + ' filtered ' + han.length);
+          han.forEach(item => { found[width] = found[width] || []; found[width].push(lang + '-dash-' + which + ': ' + item); });
+        }
+      }
+      async function pageScan(name, ready) {
+        await evalJs(ready);
+        await waitFor(`!!document.querySelector('${name === 'profile' ? '[data-testid=profile-page]' : name === 'community' ? '[data-testid=community-page]' : '[data-testid=sign-in-sheet]'}')`, name);
+        if (lang === 'zh-Hans') {
+          const before = (found[width] || []).length, rawBefore = rawSeen[width].size;
+          await grab(width, lang + '-' + name);
+          stateReport.push(lang + ' ' + width + ' ' + name + ' raw ' + (rawSeen[width].size - rawBefore) + ' filtered ' + ((found[width] || []).length - before));
+        } else {
+          const raw = await evalJs('(' + LEAK_JS + ')()');
+          const han = raw.filter(item => /[\u3400-\u9fff]/.test(item));
+          stateReport.push(lang + ' ' + width + ' ' + name + ' raw ' + raw.length + ' filtered ' + han.length);
+          han.forEach(item => { found[width] = found[width] || []; found[width].push(lang + '-' + name + ': ' + item); });
+        }
+      }
+      await pageScan('profile', `window.__gonow && window.__gonow.go('profile')`);
+      await pageScan('community', `window.__gonow && window.__gonow.go('community')`);
+      await pageScan('signin', `window.GoNowAccounts && window.GoNowAccounts.signin()`);
+      await evalJs(`var d=document.querySelector('[data-testid=sign-in-sheet]'); if(d&&d.open)d.close();`);
+    }
+  }
+  console.log('state scans\\n' + stateReport.join('\\n'));
   chrome.kill(); ws.close(); server.close();
   const summary = [320, 390, 1280].map(w => w + ' raw ' + ((rawSeen[w] && rawSeen[w].size) || 0) + ' filtered ' + ((found[w] || []).length)).join(' | ');
   console.log('zh leak counts', summary);
