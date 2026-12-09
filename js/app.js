@@ -3215,13 +3215,19 @@
         applyGroupChange:function(s){
             if(!s||!s.change)return false;var gid=s.gid||(window.goNowAccount&&window.goNowAccount.group&&window.goNowAccount.group.id)||'';
             var cid=s.change.cid,applied=read('gonow:applied:'+gid,[])||[];
-            var signature=JSON.stringify(s.change);if(cid?applied.indexOf(cid)>=0:appliedGroupChanges[s.itemId]===signature)return false;
+            var signature=JSON.stringify(s.change);
             var tripId=s.tripId||state.tripId,trips=readTrips(),trip=trips.find(function(t){return t.id===tripId;});
             var live=!!(tripId&&state.tripId===tripId&&state.plan&&window.DayBuilder),raw=null,planId=live?state.plan.id:(trip&&(trip.planId||trip.plan&&trip.plan.id));
-            if(live){raw=window.DayBuilder.importForPlan(window.DayBuilder.exportState(),state.plan);state.plan.days.forEach(function(d){if(!raw.days[d.date])raw.days[d.date]=window.DayBuilder.buildSuggested(d.date);});}
+            // A member's open screen can still be showing an older copy. Apply the owner's unpublished edit on the shared builder that was just saved, not on that stale copy.
+            var sharedBase=!s.owner&&trip&&trip.builder&&trip.builder.days?cloneData(trip.builder):null;
+            if(sharedBase)raw=sharedBase;
+            else if(live){raw=window.DayBuilder.importForPlan(window.DayBuilder.exportState(),state.plan);state.plan.days.forEach(function(d){if(!raw.days[d.date])raw.days[d.date]=window.DayBuilder.buildSuggested(d.date);});}
             else if(trip&&trip.builder&&trip.builder.days)raw=cloneData(trip.builder);
             else if(trip&&planId){var stored=read('gonow:daybuilder:'+planId,null);if(stored&&stored.days)raw=stored;else if(stored&&window.DayBuilder&&trip.plan)raw=window.DayBuilder.importForPlan(stored,trip.plan);}
             if(!raw||!raw.days)return false;
+            var landed=false;
+            if(s.change.time&&window.DayBuilder&&window.DayBuilder.parseClock){var want=window.DayBuilder.parseClock(s.change.time);Object.values(raw.days).forEach(function(d){(d.items||[]).forEach(function(i){if(i.id===s.itemId&&i.preferred===want)landed=true;});});}
+            if(cid?applied.indexOf(cid)>=0&&(!s.change.time||landed):appliedGroupChanges[s.itemId]===signature)return false;
             var change=s.change,changed=false;
             if(change.action==='order'&&raw.days[change.date]){var day=raw.days[change.date],ids=String(change.ids||'').split(',').filter(Boolean),trayIds=String(change.tray||'').split(',').filter(Boolean),before=JSON.stringify([day.items.map(function(i){return i.id;}),(day.unscheduled||[]).map(function(i){return i.id;})]);
                 // An item named in this day's order is taken from wherever it is now (another day, or the tray).
@@ -3237,7 +3243,7 @@
                 if(change.alternative){Object.assign(item,change.alternative);changed=true;}
             });
             appliedGroupChanges[s.itemId]=signature;
-            if(cid){applied=read('gonow:applied:'+gid,[])||[];applied.push(cid);write('gonow:applied:'+gid,applied.slice(-500));}
+            if(cid&&applied.indexOf(cid)<0){applied.push(cid);write('gonow:applied:'+gid,applied.slice(-500));}
             if(changed&&planId)write('gonow:daybuilder:'+planId,raw);
             // The owner folds the change into the real trip and records its id, so the shared queue can be cleared.
             var acct=window.goNowAccount;

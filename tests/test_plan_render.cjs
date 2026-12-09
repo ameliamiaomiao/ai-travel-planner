@@ -74,7 +74,7 @@ function smoke(label){
  const originalBuilder=ctx.DayBuilder.importForPlan(ctx.DayBuilder.exportState(),api.state.plan);
  for(const day of api.state.plan.days)originalBuilder.days[day.date] ||= ctx.DayBuilder.buildSuggested(day.date);
  const groupTrip=JSON.parse(JSON.stringify(api.currentTrip()));groupTrip.builder=originalBuilder;
- const group={id:'approval-regression',trip:groupTrip,locks:{lamer:true},planContent:{lamer:{time:'7:00 PM'}}};
+ const group={id:'approval-regression',trip:groupTrip,locks:{lamer:true},planContent:{lamer:{time:'7:00 PM',cid:'lamer-700'}}};
  ctx.goNowAccount={owner:()=>true};
  function approvedDinner(){
   const dinner=ctx.DayBuilder.schedule().days.find(d=>d.date==='2026-11-26').items.find(i=>i.id==='lamer');
