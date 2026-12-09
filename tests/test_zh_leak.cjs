@@ -8,7 +8,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const TYPES = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.woff2':'font/woff2','.woff':'font/woff'};
-const BRANDS = ['International Market Place','Aloha Landing','Dive Oʻahu','Dive Oahu','Over Easy','Kalapawai Market','Kalapawai','Twin Fin','X-Treme','Halekulani','Plumeria','Greetwell','Open-Meteo','OpenStreetMap','Wikimedia Commons','Wikimedia','Island Vintage Coffee','Leonard’s Bakery',"Leonard's Bakery",'Musubi Cafe Iyasume','Rainbow Drive-In','Helena’s Hawaiian Food',"Helena's Hawaiian Food",'Giovanni’s Shrimp Truck',"Giovanni's Shrimp Truck",'Matsumoto Shave Ice','Marukame Udon','Ono Seafood','La Mer at Halekulani','Senia Chinatown','Highway Inn','La Mer','Holoholo','TheBus','Google','GoNow','Pexels','Leaflet','Gemini','Apple','Lyft','Senia','Oyster','Fora','UberX','Uber','PADI','DAN','HOLO','AI'];
+const BRANDS = ['International Market Place','Aloha Landing','Dive Oʻahu','Dive Oahu','Over Easy','Kalapawai Market','Kalapawai','Twin Fin','X-Treme','Halekulani','Plumeria','Greetwell','Open-Meteo','OpenStreetMap','Wikimedia Commons','Wikimedia','Island Vintage Coffee','Leonard’s Bakery',"Leonard's Bakery",'Musubi Cafe Iyasume','Rainbow Drive-In','Helena’s Hawaiian Food',"Helena's Hawaiian Food",'Giovanni’s Shrimp Truck',"Giovanni's Shrimp Truck",'Matsumoto Shave Ice','Marukame Udon','Ono Seafood','La Mer at Halekulani','Senia Chinatown','Highway Inn','La Mer','Holoholo','TheBus','Google','GoNow','Pexels','Leaflet','Gemini','Apple','Lyft','Senia','Oyster','Fora','UberX','Uber','PADI','DAN','HOLO','KHON2','PDF','AI'];
 const LEAK_JS = `()=>{
  const vis=e=>{if(!e)return false;const r=e.getClientRects();if(!r.length)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'};
  const skip='script,style,.leaflet-tile-pane,.leaflet-control-attribution,[data-user-content],[data-testid=lang-toggle]';
@@ -189,6 +189,20 @@ function startServer() {
     await evalJs(`var d=document.querySelector('dialog[open]'); if(d)d.close();`);
     await openDemo();
     await grab(width, 'plan');
+    const dayDates = await evalJs(`[...document.querySelectorAll('[data-testid^=db-day-]')].map(b=>b.getAttribute('data-date'))`);
+    for (const date of (dayDates || []).slice(2, 5)) {
+      await click('[data-testid="db-day-' + date + '"]');
+      await sleep(220);
+      await evalJs(`document.querySelectorAll('[data-testid=db-expand]').forEach(b=>{if(b.getAttribute('aria-expanded')!=='true')b.click();})`);
+      await sleep(200);
+      await grab(width, 'expanded-' + date);
+    }
+    if (await evalJs(`!!document.querySelector('[data-testid=share-menu-toggle]')`)) {
+      await click('[data-testid=share-menu-toggle]');
+      await sleep(200);
+      await grab(width, 'share');
+      await evalJs(`var m=document.querySelector('[data-testid=share-menu]'); if(m)m.hidden=true;`);
+    }
     await click('[data-testid=db-more]'); await sleep(200); await grab(width, 'menu');
     if (await evalJs(`!!document.querySelector('[data-testid=db-swap]')`)) {
       await click('[data-testid=db-swap]'); await sleep(250); await grab(width, 'swap');

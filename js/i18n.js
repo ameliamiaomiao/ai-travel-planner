@@ -166,6 +166,7 @@
     [/^Shuttle · (\d+) min$/, '班车 · $1 分钟'],
     [/^Bus · (\d+) min$/, '公交 · $1 分钟'],
     [/^Day (\d+)$/, '第 $1 天'],
+    [/^Traveler (\d+)'s age$/, '第 $1 位的年龄'],
     [/^Day (\d+) · nothing planned$/, '第 $1 天 · 还没有安排'],
     [/^(\d+) heads-up$/, '$1 条提醒'],
     [/^All clear$/, '没有需要留意的事'],
@@ -216,6 +217,16 @@
     if (Object.prototype.hasOwnProperty.call(bag, trimmed)) return bag[trimmed];
     for (var p = 0; p < PATTERNS.length; p++) {
       if (PATTERNS[p][0].test(trimmed)) return trimmed.replace(PATTERNS[p][0], PATTERNS[p][1]);
+    }
+    if (lang === 'zh-Hans' && /\d:\d{2}/.test(s) && /[AP]M/i.test(s)) {
+      s = String(s).replace(/(\d{1,2}):(\d{2})\s*(AM|PM)?\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/gi, function(all, h1, m1, ap1, h2, m2, ap2) {
+        function mins(h, m, ap) {
+          var hour = Number(h) % 12;
+          if (String(ap).toUpperCase() === 'PM') hour += 12;
+          return hour * 60 + Number(m);
+        }
+        return timeRange(mins(h1, m1, ap1 || ap2), mins(h2, m2, ap2));
+      });
     }
     var meal = trimmed.match(/^(Breakfast|Lunch|Dinner) near your hotel — local café \(pick at booking\)(?: · (.+))?$/);
     if (meal) {

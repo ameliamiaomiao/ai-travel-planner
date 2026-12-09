@@ -1125,7 +1125,7 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Loco moco (example of the dish)": "洛科莫科（菜品示例）",
   "Helena's Hawaiian Food, Kalihi": "卡利希的 Helena’s Hawaiian Food",
   "Spicy shrimp from Giovanni's shrimp truck": "Giovanni’s 虾餐车的辣虾",
-  "Matsumoto Shave Ice, Haleʻiwa": "哈莱伊瓦的 Matsumoto 刨冰",
+  "Matsumoto Shave Ice, Haleʻiwa": "Matsumoto Shave Ice, Haleʻiwa",
   "Bowl of kitsune udon (example of the dish)": "一碗狐狸乌冬面（菜品示例）",
   "Ahi poke (example of the dish)": "黄鳍金枪鱼鱼生盖饭（菜品示例）",
   "Açaí bowl with fruit (example of the dish)": "水果巴西莓碗（菜品示例）",

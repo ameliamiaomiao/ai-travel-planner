@@ -36,6 +36,8 @@ assert.strictEqual(I.t('day.title', {n: 2}), '第 2 天');
 assert.strictEqual(I.t('day.summary.heads', {count: 1}), '1 条提醒');
 assert.strictEqual(I.t('day.summary.heads', {count: 3}), '3 条提醒');
 assert.strictEqual(I.time(5 * 60 + 35), '上午 5:35');
+assert.strictEqual(I.phrase('5:30–5:48 PM'), '下午 5:30–5:48');
+assert.strictEqual(I.phrase("Traveler 2's age"), '第 2 位的年龄');
 assert.strictEqual(I.time(15 * 60), '下午 3:00');
 assert.strictEqual(I.time(19 * 60 + 30), '晚上 7:30');
 assert.strictEqual(I.time(12 * 60), '中午 12:00');

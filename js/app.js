@@ -1069,7 +1069,7 @@
             content='<div class="two">'+Array.from( {
                 length:count
             }, function(_, i) {
-                return'<label>'+(a.who==='solo'?tx('Your age'):(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'第 '+(i+1)+' 位的年龄':'Traveler '+(i+1)+"'s age"))+'<input type="number" min="0" max="110" data-testid="age-'+i+'" data-age="'+i+'" value="'+esc(a.ages[i]===undefined?'':a.ages[i])+'"></label>';
+                return'<label>'+(a.who==='solo'?tx('Your age'):tx('Traveler '+(i+1)+"'s age"))+'<input type="number" min="0" max="110" data-testid="age-'+i+'" data-age="'+i+'" value="'+esc(a.ages[i]===undefined?'':a.ages[i])+'"></label>';
             }).join('')+'</div>';
         } else if(s==='style') {
             content='<div class="options style-options">'+window.GONOW_STYLES.map(function(r) {
