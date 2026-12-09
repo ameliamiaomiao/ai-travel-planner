@@ -99,6 +99,7 @@
         setTimeout(function(){ live.textContent=msg; }, 30);
     }
     function money(n) {
+        if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.money(n);
         return'$'+Math.round(n).toLocaleString('en-US');
     }
     function btn(label, id, cls, attrs) {
@@ -127,6 +128,7 @@
         });
     }
     function dateLabel(value, options) {
+        if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.date(value, options||{month:'short', day:'numeric', year:'numeric'});
         return new Date(value+'T12:00:00').toLocaleDateString('en-US', options|| {
             month:'short', day:'numeric', year:'numeric'
         });
@@ -3142,7 +3144,7 @@
     }
     // A member's day-plan edits (order, tray, hand-set times) go to the group as small changes; the owner folds them in.
     function GC(){return window.GoNowCloud||{shareable:function(t){return t;},dropDead:function(b){return b;},noteTombstones:function(t){return t;}};}
-    function clockText(m){var h=Math.floor(m/60)%24,mm=m%60;return ((h%12)||12)+':'+(mm<10?'0':'')+mm+' '+(h<12?'AM':'PM');}
+    function clockText(m){if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.time(m);var h=Math.floor(m/60)%24,mm=m%60;return ((h%12)||12)+':'+(mm<10?'0':'')+mm+' '+(h<12?'AM':'PM');}
     // Only a person's own edits count: saves from re-rendering or adopting the group copy never become group changes.
     var lastUserInput=0;['pointerdown','keydown','drop','touchend'].forEach(function(t){document.addEventListener(t,function(){lastUserInput=Date.now();},true);});
     function memberEdits(trip,prev,next){var acct=window.goNowAccount;if(applyingGroup||!acct||!acct.groupFor||!acct.user||Date.now()-lastUserInput>4000)return;var g=acct.groupFor(trip.id);if(!g||g.ownerId===acct.user.uid||!next||!next.days)return;

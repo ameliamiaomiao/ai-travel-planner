@@ -70,7 +70,7 @@
     return {sleepDetail,level:LEVEL_GOALS[level]?level:'unsure',sleep:clamp(sleep/goals.sleep),move:clamp(move/goals.move),rec:clamp(rec/goals.rec),values:{sleep,move,rec},goals,breakdown};
   }
   function shortNight(sleep,goal){return sleep<.85*goal || (goal-sleep)*60>60+1e-7;}
-  function clock(n){n=(n%1440+1440)%1440;return (Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n>=720?' PM':' AM');}
+  function clock(n){n=(n%1440+1440)%1440;if(typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.time(n);return (Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n>=720?' PM':' AM');}
   function proposal(items,direction){
     const sorted=(items||[]).filter(i=>Number.isFinite(i.start)&&Number.isFinite(i.end)).sort((a,b)=>a.start-b.start);
     const item=direction==='earlier'?sorted.at(-1):sorted[0];

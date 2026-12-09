@@ -212,8 +212,10 @@ function readWeather(req,data){
 }
 function weatherLine(w){
  if(!w)return '';
- if(w.kind==='forecast')return w.hi+'° / '+w.lo+'°'+(w.rain!=null?' · '+w.rain+'% rain':'');
- return 'Last year '+w.hi+'° / '+w.lo+'°'+(w.rainMm>=1?' · rainy':'');
+ const zh=root.GoNowI18n&&root.GoNowI18n.lang==='zh-Hans';
+ const hi=zh?root.GoNowI18n.tempF(w.hi):w.hi+'°',lo=zh?root.GoNowI18n.tempF(w.lo):w.lo+'°';
+ if(w.kind==='forecast')return hi+' / '+lo+(w.rain!=null?(zh?' · 降雨概率 '+w.rain+'%':' · '+w.rain+'% rain'):'');
+ return (zh?'去年 ':'Last year ')+hi+' / '+lo+(w.rainMm>=1?(zh?' · 有雨':' · rainy'):'');
 }
 const wet=w=>!!w&&(w.kind==='forecast'?w.rain>=60:w.rainMm>=5);
 const wcache={},WKEY='gonow:weather:';

@@ -52,6 +52,7 @@ function parse(text) {
     return match ? (+match[1] % 12) * 60 + +match[2] + (match[3].toUpperCase() === 'PM' ? 720 : 0) : null;
 }
 function clock(minutes) {
+    if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.time(minutes);
     return (Math.floor(minutes / 60) % 12 || 12) + ':' + String(minutes % 60).padStart(2, '0') + (minutes >= 720 ? ' PM' : ' AM');
 }
 function range(start, end) {
@@ -182,7 +183,7 @@ function closedOn(item,date) {
     if(rules.hours?.week && !rules.hours.week[new Date(date+'T12:00:00Z').getUTCDay()].length)return {weekdays:[new Date(date+'T12:00:00Z').getUTCDay()]};
     return (rules.closed||[]).find(r=>r.date===date || (r.weekdays||[]).includes(new Date(date+'T12:00:00Z').getUTCDay())) || null;
 }
-function shortDate(date) { return new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); }
+function shortDate(date) { if (typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans') return window.GoNowI18n.date(date,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); return new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); }
 function blockedOn(item,date,ctx={}) {
     if(closedOn(item,date))return 'Closed '+shortDate(date);
     const start=item.preferred ?? item.start ?? 540, end=start+(item.duration||60);
@@ -864,7 +865,7 @@ function mount(root, ctx = {}) {
         const heading = detail
             ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}><strong title="${esc(title)}">${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
             : `<strong id="db-title-${uid}" title="${esc(title)}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}>${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
-        const compact=(a,b)=>{const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
+        const compact=(a,b)=>{if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.timeRange(a,b);const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
         const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${canEditTime ? 'Edit time: ' : ''}${esc(i.flight ? cardFlightTime || i.textTime : i.textTime || clock(i.start) + ' to ' + clock(i.end) + (showArrivalEstimate ? ' estimated arrival' : ''))}">${i.flight||i.flightDirection ? (flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(i.textTime) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> est.</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
         const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="Details for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
         const hasPhoto = !tray && !transport && ctx.photoFor && ctx.photoFor(src);
@@ -1300,7 +1301,7 @@ function mount(root, ctx = {}) {
         previousConflicts = new Map(result.conflicts.map(c => [c.id + '|' + c.note, true]));
         const summary = result.conflicts.length ? `${result.conflicts.length} heads-up` : 'All clear';
         const chips = sourcePlan().days.map((day, index) => {
-            const weekday = new Date(day.date + 'T12:00:00Z').toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'});
+            const weekday = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.weekday(day.date) : new Date(day.date + 'T12:00:00Z').toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'});
             const label = weekday + ' ' + Number(day.date.slice(-2));
             // v2 date strip: weekday, big date numeral, and a dot when the day has stops (no dot = empty day).
             const filled = (day.date === date ? result : dayResult(days[day.date] || buildSuggested(day.date), day.date)).items.length > 0;

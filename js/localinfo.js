@@ -66,8 +66,10 @@
                 var result=await request(url.href,function(data){var v=data&&data.daily;return v&&Array.isArray(v.time)&&v.time.length===dates.length&&dates.every(function(s,i){return v.time[i]===s&&['temperature_2m_max','temperature_2m_min',rain].every(function(k){return Array.isArray(v[k])&&Number.isFinite(v[k][i]);});});},force);
                 var daily=result.data.daily;weather.replaceChildren();
                 node('h3',forecast?'Weather forecast':'Last year on these dates (not a forecast)',weather);
-                if(forecast)daily.time.forEach(function(s,i){node('p',s+': high '+daily.temperature_2m_max[i]+' °F / low '+daily.temperature_2m_min[i]+' °F · Rain chance '+daily[rain][i]+'%',weather);});
-                else {var avg=function(k){return (daily[k].reduce(function(a,b){return a+b;},0)/daily.time.length).toFixed(1);};node('p','Average high '+avg('temperature_2m_max')+' °F / low '+avg('temperature_2m_min')+' °F',weather);}
+                var zh=typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';
+                var temp=function(n){return zh?window.GoNowI18n.tempF(n):n+' °F';};
+                if(forecast)daily.time.forEach(function(s,i){node('p',zh?(s+'：最高 '+temp(daily.temperature_2m_max[i])+' / 最低 '+temp(daily.temperature_2m_min[i])+' · 降雨概率 '+daily[rain][i]+'%'):(s+': high '+daily.temperature_2m_max[i]+' °F / low '+daily.temperature_2m_min[i]+' °F · Rain chance '+daily[rain][i]+'%'),weather);});
+                else {var avg=function(k){return (daily[k].reduce(function(a,b){return a+b;},0)/daily.time.length).toFixed(1);};node('p',zh?('平均最高 '+window.GoNowI18n.tempF(avg('temperature_2m_max'))+' / 最低 '+window.GoNowI18n.tempF(avg('temperature_2m_min'))):('Average high '+avg('temperature_2m_max')+' °F / low '+avg('temperature_2m_min')+' °F'),weather);}
                 source(weather,'Open-Meteo','https://open-meteo.com/',result,daily.time[0]+' to '+daily.time[daily.time.length-1]);
             } catch (_) {
                 weather.replaceChildren();node('p',"Couldn't load live weather — check open-meteo.com",weather);
