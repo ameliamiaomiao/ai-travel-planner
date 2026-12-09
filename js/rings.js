@@ -71,6 +71,8 @@
   }
   function shortNight(sleep,goal){return sleep<.85*goal || (goal-sleep)*60>60+1e-7;}
   function clock(n){n=(n%1440+1440)%1440;return (Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n>=720?' PM':' AM');}
+  function zh(){return typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';}
+  function showClock(n){return zh()?window.GoNowI18n.time(n):clock(n);}
   function proposal(items,direction){
     const sorted=(items||[]).filter(i=>Number.isFinite(i.start)&&Number.isFinite(i.end)).sort((a,b)=>a.start-b.start);
     const item=direction==='earlier'?sorted.at(-1):sorted[0];
@@ -80,26 +82,39 @@
     return {id:item.id,start,end,title:item.title};
   }
   function freeGap(items){for(let start=600;start+30<=1200;start+=5)if(!(items||[]).some(i=>Number.isFinite(i.start)&&start<i.end&&start+30>i.start))return start;return null;}
-  function sleepTime(h){const m=Math.round(h*60);return Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m';}
+  function zhLen(mins){var h=Math.floor(mins/60),m=mins%60;return m?h+' 小时 '+m+' 分':h+' 小时';}
+  function sleepTime(h){const m=Math.round(h*60);return zh()?zhLen(m):Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m';}
   function sleepGoal(h){return Number.isInteger(h)?h+' h':sleepTime(h);}
   let sequence=0;
   const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function summary(v){var m=Math.round(v.sleep*60);return 'Sleep '+Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+' · Move '+Math.round(v.move)+' min'+(Math.round(v.rec)>0?' · Recover '+Math.round(v.rec)+' min':'');}
+  function summary(v){var m=Math.round(v.sleep*60);if(zh())return '睡眠 '+zhLen(m)+' · 运动 '+Math.round(v.move)+' 分钟'+(Math.round(v.rec)>0?' · 恢复 '+Math.round(v.rec)+' 分钟':'');return 'Sleep '+Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+' · Move '+Math.round(v.move)+' min'+(Math.round(v.rec)>0?' · Recover '+Math.round(v.rec)+' min':'');}
   // v2 rings card: one row per ring (label, big numeral, unit). Text reads exactly like summary().
-  function summaryHTML(v){var m=Math.round(v.sleep*60);const row=(k,label,num,unit)=>'<span class="cv cv-'+k+'"><i>'+label+'</i> <span class="cv-num"><b>'+num+'</b>'+(unit?' <small>'+unit+'</small>':'')+'</span></span>';
+  function summaryHTML(v){var m=Math.round(v.sleep*60);const row=(k,label,num,unit)=>'<span class="cv cv-'+k+'"><i>'+label+'</i> <span class="cv-num">'+(unit===true?num:'<b>'+num+'</b>'+(unit?' <small>'+unit+'</small>':''))+'</span></span>';
+    function zhParts(mins){var h=Math.floor(mins/60),min=mins%60;return '<b>'+h+'</b><small>小时</small>'+(min?' <b>'+min+'</b><small>分</small>':'');}
+    if(zh())return row('sleep','睡眠',zhParts(m),true)+'<span class="cv-sep"> · </span>'+row('move','运动','<b>'+Math.round(v.move)+'</b><small>分钟</small>',true)+(Math.round(v.rec)>0?'<span class="cv-sep"> · </span>'+row('rec','恢复','<b>'+Math.round(v.rec)+'</b><small>分钟</small>',true):'');
     return row('sleep','Sleep',Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'),'')+'<span class="cv-sep"> · </span>'+row('move','Move',Math.round(v.move),'min')+(Math.round(v.rec)>0?'<span class="cv-sep"> · </span>'+row('rec','Recover',Math.round(v.rec),'min'):'');}
   function render(result,options){
     options=options||{};
     const id='ring-breakdown-'+(++sequence);
     const detail=result.sleepDetail;
     const fly=!!options.flyHome, compact=options.compact, keys=fly?['sleep']:['sleep','move','rec'];
-    const duration=Math.floor(Math.round(result.values.sleep*60)/60)+'h'+String(Math.round(result.values.sleep*60)%60).padStart(2,'0');
-    const sleepText=detail?'Sleep estimate: '+clock(detail.start)+'–'+clock(detail.end)+', with time to wind down and get ready.':'Sleep estimate allows time to wind down and get ready.';
-    const panel='<button type="button" data-testid="ring-breakdown-toggle" aria-expanded="false" aria-controls="'+id+'">How we count</button><div hidden id="'+id+'" data-testid="ring-breakdown">'+(fly?'':['Movement','Recovery'].map(group=>{const list=result.breakdown.filter(b=>b.group===group);return list.length?'<h4>'+group+'</h4><ul>'+list.map(b=>'<li>'+esc(b.name)+' · '+b.credited+' min</li>').join('')+'</ul>':'';}).join(''))+'<p>'+esc(sleepText)+'</p></div>';
-    const advice=options.suppressAdvice?'':shortNight(result.values.sleep,result.goals.sleep)?'<p class="ring-encouragement">'+(fly?'Short night · Rest on your flight':'Short night · '+duration+' sleep')+'</p>':!fly&&result.values.rec===0?'<p class="ring-encouragement rest-break">No rest today · <button type="button" class="text-link rest-break-link" data-testid="ring-rest-break">Add a pool break</button></p>':!fly&&result.move<1?'<p class="ring-encouragement">Easy day — a short walk is plenty.</p>':'';
-    const labels={sleep:'Sleep',move:'Movement',rec:'Recovery'};
-    let markup='<figure class="wellness-rings'+(compact?' compact-rings':'')+'" data-testid="wellness-rings"><svg viewBox="0 0 100 100" role="img" aria-label="'+(fly?esc('Sleep '+duration+' · '+(options.flightLabel||'Flight time not set')):esc(keys.map(k=>labels[k]+' '+(k==='sleep'?sleepTime(result.values[k]):Math.round(result.values[k])+' min')+' planned, goal '+(k==='sleep'?sleepGoal(result.goals[k]):result.goals[k]+' min')+(k==='sleep'&&detail&&detail.bedtime?', usual bedtime '+clock(minutes(detail.bedtime)):'')).join(', ')))+'"><g transform="rotate(-90 50 50)" fill="none" stroke-width="7" stroke-linecap="round">'+keys.map((k,i)=>'<circle cx="50" cy="50" r="'+(44-i*11)+'" stroke="var(--soft)"/><circle class="ring-'+k+'" cx="50" cy="50" r="'+(44-i*11)+'" pathLength="100" stroke="var(--'+k+')" stroke-dasharray="'+(result[k]*100).toFixed(1)+' 100"/>').join('')+'</g></svg>'+(compact?'<span class="compact-values">'+(fly?'Sleep '+duration+' · '+esc(options.flightLabel||'Flight time not set'):summaryHTML(result.values))+'</span>':'<div class="ring-values">'+keys.map(k=>'<div class="ring-value ring-value-'+k+'"><strong>'+(k==='sleep'?sleepTime(result.values[k]):Math.round(result.values[k])+' min')+'</strong><span>'+labels[k]+'</span>'+(fly?'':'<small>goal '+(k==='sleep'?sleepGoal(result.goals[k]):result.goals[k]+' min')+'</small>')+'</div>').join('')+'</div>')+(options.caption===false?'':'<figcaption>Plan estimates, not medical advice</figcaption>')+advice+panel+'</figure>';
-    return markup;
+    const sleepMins=Math.round(result.values.sleep*60);const duration=zh()?zhLen(sleepMins):Math.floor(sleepMins/60)+'h'+String(sleepMins%60).padStart(2,'0');
+    const sleepText=detail?(zh()?'睡眠大约：'+window.GoNowI18n.timeRange(detail.start,detail.end)+'，含放松和准备的时间。':'Sleep estimate: '+clock(detail.start)+'–'+clock(detail.end)+', with time to wind down and get ready.'):(zh()?'睡眠估算留出了放松和准备的时间。':'Sleep estimate allows time to wind down and get ready.');
+    const panel='<button type="button" data-testid="ring-breakdown-toggle" aria-expanded="false" aria-controls="'+id+'">'+(zh()?'怎么算的':'How we count')+'</button><div hidden id="'+id+'" data-testid="ring-breakdown">'+(fly?'':['Movement','Recovery'].map(group=>{const list=result.breakdown.filter(b=>b.group===group);const head=zh()?(group==='Movement'?'运动':'恢复'):group;return list.length?'<h4>'+head+'</h4><ul>'+list.map(b=>'<li>'+esc(zh()&&window.GoNowI18n.phrase?window.GoNowI18n.phrase(b.name):b.name)+' · '+(zh()?b.credited+' 分钟':b.credited+' min')+'</li>').join('')+'</ul>':'';}).join(''))+'<p>'+esc(sleepText)+'</p></div>';
+    const advice=options.suppressAdvice?'':shortNight(result.values.sleep,result.goals.sleep)?'<p class="ring-encouragement">'+(zh()?(fly?'睡眠偏短 · 在航班上休息':'睡眠偏短 · '+duration):(fly?'Short night · Rest on your flight':'Short night · '+duration+' sleep'))+'</p>':!fly&&result.values.rec===0?'<p class="ring-encouragement rest-break">'+(zh()?'今天没有休息 · ':'No rest today · ')+'<button type="button" class="text-link rest-break-link" data-testid="ring-rest-break">'+(zh()?'加一段泳池休息':'Add a pool break')+'</button></p>':!fly&&result.move<1?'<p class="ring-encouragement">'+(zh()?'轻松的一天，散散步就够了。':'Easy day — a short walk is plenty.')+'</p>':'';
+    const flightShown=zh()&&options.flightLabel&&window.GoNowI18n.phrase?window.GoNowI18n.phrase(options.flightLabel):(options.flightLabel||(zh()?'航班时间未设置':'Flight time not set'));
+    const labels=zh()?{sleep:'睡眠',move:'运动',rec:'恢复'}:{sleep:'Sleep',move:'Movement',rec:'Recovery'};
+    const unit=zh()?' 分钟':' min';
+    const goalWord=zh()?'，目标 ':' planned, goal ';
+    const aria=fly?(zh()?'睡眠 '+duration+' · '+(flightShown||'航班时间未设置'):'Sleep '+duration+' · '+(options.flightLabel||'Flight time not set')):keys.map(function(k){
+      const value=k==='sleep'?sleepTime(result.values[k]):Math.round(result.values[k])+unit;
+      const goal=k==='sleep'?sleepGoal(result.goals[k]):result.goals[k]+unit;
+      const bed=k==='sleep'&&detail&&detail.bedtime?(zh()?'，通常'+showClock(minutes(detail.bedtime)):', usual bedtime '+clock(minutes(detail.bedtime))):'';
+      return labels[k]+' '+value+goalWord+goal+bed;
+    }).join(zh()?'，':', ');
+    const rings=keys.map(function(k,i){return '<circle cx="50" cy="50" r="'+(44-i*11)+'" stroke="var(--soft)"/><circle class="ring-'+k+'" cx="50" cy="50" r="'+(44-i*11)+'" pathLength="100" stroke="var(--'+k+')" stroke-dasharray="'+(result[k]*100).toFixed(1)+' 100"/>';}).join('');
+    const values=compact?(fly?(zh()?'睡眠 '+duration+' · '+esc(flightShown):'Sleep '+duration+' · '+esc(flightShown)):summaryHTML(result.values)):'<div class="ring-values">'+keys.map(function(k){return '<div class="ring-value ring-value-'+k+'"><strong>'+(k==='sleep'?sleepTime(result.values[k]):Math.round(result.values[k])+unit)+'</strong><span>'+labels[k]+'</span>'+(fly?'':'<small>'+(zh()?'目标 ':'goal ')+(k==='sleep'?sleepGoal(result.goals[k]):result.goals[k]+unit)+'</small>')+'</div>';}).join('')+'</div>';
+    return '<figure class="wellness-rings'+(compact?' compact-rings':'')+'" data-testid="wellness-rings"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(aria)+'"><g transform="rotate(-90 50 50)" fill="none" stroke-width="7" stroke-linecap="round">'+rings+'</g></svg>'+(compact?'<span class="compact-values">'+values+'</span>':values)+(options.caption===false?'':'<figcaption>'+(zh()?'这是计划估算，不是医疗建议':'Plan estimates, not medical advice')+'</figcaption>')+advice+panel+'</figure>';
   }
   if(root.document)root.document.addEventListener('click',e=>{const b=e.target.closest('[data-testid="ring-breakdown-toggle"]');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));root.document.getElementById(b.getAttribute('aria-controls')).hidden=!open;});
   root.GoNowRings={summary,LEVEL_GOALS,selectLevel,scoreDay,render,shortNight,proposal,freeGap,clock};

@@ -54,7 +54,48 @@ function parse(text) {
 function clock(minutes) {
     return (Math.floor(minutes / 60) % 12 || 12) + ':' + String(minutes % 60).padStart(2, '0') + (minutes >= 720 ? ' PM' : ' AM');
 }
+function tx(s) {
+    var I = typeof window !== 'undefined' && window.GoNowI18n;
+    if (!I || I.lang !== 'zh-Hans' || s == null) return s;
+    return I.phrase(s);
+}
+function zhClockText(raw) {
+    const I = window.GoNowI18n;
+    if (!(I && I.lang === 'zh-Hans')) return raw;
+    const m = String(raw).match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (!m) return raw;
+    let h = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === 'PM') h += 12;
+    return I.time(h * 60 + Number(m[2]));
+}
+function showNote(note) {
+    if (!(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans')) return note;
+    let m = String(note).match(/^Ends (\d{1,2}:\d{2} (?:AM|PM)) — you'd miss (.+)$/);
+    if (m) return '到 ' + zhClockText(m[1]) + ' 就结束了，会赶不上 ' + tx(m[2]);
+    m = String(note).match(/^After dark — sunset ~(.+)$/);
+    if (m) return '天已经黑了，日落大约在 ' + zhClockText(m[1]);
+    m = String(note).match(/^Starts after sunset \(~(.+)\)$/);
+    if (m) return '开始的时候太阳已经下山（大约 ' + zhClockText(m[1]) + '）';
+    m = String(note).match(/^Overlaps (.+)$/);
+    if (m) return '和 ' + tx(m[1]) + ' 的时间叠在一起';
+    m = String(note).match(/^(.+) conflicts with your flight$/);
+    if (m) return tx(m[1]) + ' 和航班时间冲突';
+    return tx(note);
+}
+function showTravel(label) {
+    if (!(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans')) return label;
+    const m = String(label).match(/^(.*?) · leave by (\d{1,2}:\d{2} (?:AM|PM))$/);
+    if (!m) return tx(label);
+    return tx(m[1]) + ' · ' + zhClockText(m[2]) + ' 前出发';
+}
+function editFields(item, date, start) {
+    const title = String(item && item.title || '');
+    const titleZh = tx(title);
+    const short = String(titleZh).split(/——|—/)[0].trim();
+    return {id: item && item.id, title, titleZh: titleZh !== title ? titleZh : '', titleShort: short && short !== title ? short : '', placeZh: tx(item && (item.place || '')), date: date || '', start: start == null ? null : start, kind: (item && item.kind) || 'activity', category: (item && item.category) || '', locked: !!(item && (item.locked || item.booked))};
+}
 function range(start, end) {
+    if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.timeRange(start, end);
     return clock(start) + '–' + clock(end);
 }
 function place(title) {
@@ -182,7 +223,7 @@ function closedOn(item,date) {
     if(rules.hours?.week && !rules.hours.week[new Date(date+'T12:00:00Z').getUTCDay()].length)return {weekdays:[new Date(date+'T12:00:00Z').getUTCDay()]};
     return (rules.closed||[]).find(r=>r.date===date || (r.weekdays||[]).includes(new Date(date+'T12:00:00Z').getUTCDay())) || null;
 }
-function shortDate(date) { return new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); }
+function shortDate(date) { if (typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans') return window.GoNowI18n.date(date,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); return new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}); }
 function blockedOn(item,date,ctx={}) {
     if(closedOn(item,date))return 'Closed '+shortDate(date);
     const start=item.preferred ?? item.start ?? 540, end=start+(item.duration||60);
@@ -470,8 +511,11 @@ const icons = {
     add: '+ Add', delete: svg('<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>')
 };
 const labels = {handle: 'Move', up: 'Move up', down: 'Move down', remove: 'Remove from day', add: 'Add to day', delete: 'Delete booking'};
+const labelZh = {handle: '移动', up: '上移', down: '下移', remove: '从这一天移除', add: '加到这一天', delete: '删除预订'};
 function button(action, title, disabled = false) {
-    const label = esc(labels[action] + ' ' + title);
+    const word = (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? (labelZh[action] || labels[action]) : labels[action];
+    const name = tx(title);
+    const label = esc(word + ' ' + name);
     return `<button type="button" data-testid="db-${action}" data-db-action="${action}"${disabled ? ' disabled aria-disabled="true"' : ''} aria-label="${label}" title="${label}">${icons[action]}</button>`;
 }
 
@@ -706,7 +750,7 @@ function mount(root, ctx = {}) {
         return {ok: true, id: item.id};
     }
     function announce(message) {
-        live.textContent = message + (addedConflicts.length ? ' Heads-up: ' + addedConflicts.join('; ')  : '');
+        live.textContent = tx(message) + (addedConflicts.length ? ' ' + tx('Heads-up:') + ' ' + addedConflicts.map(tx).join('；')  : '');
         addedConflicts = [];
     }
     function save() {
@@ -775,7 +819,7 @@ function mount(root, ctx = {}) {
         const catalog=ctx.swapCatalog();
         if(catalog===null){
             // Places for this city are still loading (new session or device): wait briefly, then open.
-            const wait=document.createElement('dialog');wait.setAttribute('data-testid','swap-sheet');wait.className='swap-sheet';wait.innerHTML='<button type="button" data-close aria-label="Close">×</button><h2>Swap</h2><p role="status" data-testid="swap-loading">Loading places…</p>';
+            const wait=document.createElement('dialog');wait.setAttribute('data-testid','swap-sheet');wait.className='swap-sheet';wait.innerHTML='<button type="button" data-close aria-label="'+tx('Close')+'">×</button><h2>'+tx('Swap')+'</h2><p role="status" data-testid="swap-loading">'+tx('Loading places…')+'</p>';
             root.appendChild(wait);wait.showModal();let tries=0;const close=()=>{clearInterval(timer);wait.close();wait.remove();};wait.querySelector('[data-close]').onclick=close;
             const timer=setInterval(()=>{const next=ctx.swapCatalog();if(next!==null||++tries>40){close();if(next&&next.length)openSwap(id);else announce('Couldn’t load places. Try again.');}},500);
             return;
@@ -785,7 +829,7 @@ function mount(root, ctx = {}) {
         const origin=identify(shown[index-1]||{})||identify(item)||item;
         const candidates=slotCandidates({item,previous:origin,next:shown[index+1],catalog,inPlan:used,date:on,mode:roadMode(item,{date:on},ctx)});
         const sheet=document.createElement('dialog');sheet.setAttribute('data-testid','swap-sheet');sheet.className='swap-sheet';
-        sheet.innerHTML='<button type="button" data-close aria-label="Close">×</button><h2>Swap</h2><input type="search" aria-label="Search places" placeholder="Search places"><div data-results></div><button type="button" data-testid="swap-free">Remove, keep time free</button>';
+        sheet.innerHTML='<button type="button" data-close aria-label="'+tx('Close')+'">×</button><h2>'+tx('Swap')+'</h2><input type="search" aria-label="'+tx('Search places')+'" placeholder="'+tx('Search places')+'"><div data-results></div><button type="button" data-testid="swap-free">'+tx('Remove, keep time free')+'</button>';
         const finish=choice=>{
             if(suggesting){const p=choice?.pick;window.goNowAccount.change(id,p?{action:'swap',title:item.title,alternative:{title:p.name,sourceId:p.id,place:p.area||p.name,duration:choice.duration}}:{action:'remove',title:item.title});sheet.close();sheet.remove();return;}
             const before=clone(days), restorePicks=ctx.swapPicks?.(identify(item),choice?.pick);
@@ -796,19 +840,21 @@ function mount(root, ctx = {}) {
             ctx.undo?.('Swapped ·',()=>{Object.keys(days).forEach(k=>delete days[k]);Object.assign(days,before);restorePicks?.();save();render();});
         };
         const results=sheet.querySelector('[data-results]');
-        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(r.pick.name)+' · '+r.duration+' min'+(r.travel.label?' · '+esc(r.travel.label):'')+'</button>').join('')||'<p>'+(q?'No matches':'Nothing else fits this time')+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
+        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);const zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(tx(r.pick.name))+' · '+(zh?r.duration+' 分钟':r.duration+' min')+(r.travel.label?' · '+esc(showTravel(r.travel.label)):'')+'</button>').join('')||'<p>'+(q?tx('No matches'):tx('Nothing else fits this time'))+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
         sheet.querySelector('input').oninput=filter;sheet.querySelector('[data-close]').onclick=()=>{sheet.close();sheet.remove();};sheet.querySelector('[data-testid=swap-free]').onclick=()=>finish(null);
         root.appendChild(sheet);filter();sheet.showModal();
     }
     function positionMessage(id, zone) {
         const list = zone === 'tray' ? current().unscheduled : visibleItems(current(), date);
         const index = list.findIndex(i => i.id === id);
+        const name = tx(list[index].title);
+        if (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return name + '，第 ' + (index + 1) + ' 个，共 ' + list.length + ' 个。';
         return `${list[index].title}, position ${index + 1} of ${list.length}.`;
     }
     function lockButton(i, title, uid) {
-        if (fixedBooking(i)) return `<span class="db-lock-toggle db-fixed-lock" data-testid="db-lock"><span data-testid="db-locked-tag">${icons.lock}<small>Locked</small></span></span>`;
-        const label = i.locked ? 'Unlock time' : 'Lock ' + title;
-        return `<button type="button" class="db-lock-toggle" data-testid="db-lock" data-db-action="lock" aria-pressed="${!!i.locked}" aria-label="${esc(label)}" aria-describedby="db-title-${uid}" title="${esc(label + ' — ' + title)}">${icons[i.locked ? 'lock' : 'unlock']}${i.locked ? '<small>Locked</small>' : ''}</button>`;
+        if (fixedBooking(i)) return `<span class="db-lock-toggle db-fixed-lock" data-testid="db-lock"><span data-testid="db-locked-tag">${icons.lock}<small>${tx('Locked')}</small></span></span>`;
+        const label = i.locked ? tx('Unlock time') : tx('Lock') + ' ' + tx(title);
+        return `<button type="button" class="db-lock-toggle" data-testid="db-lock" data-db-action="lock" aria-pressed="${!!i.locked}" aria-label="${esc(label)}" aria-describedby="db-title-${uid}" title="${esc(label + ' — ' + tx(title))}">${icons[i.locked ? 'lock' : 'unlock']}${i.locked ? '<small>'+tx('Locked')+'</small>' : ''}</button>`;
     }
     function pair(i, tray, options = {}) {
         const on = options.date || date;
@@ -824,65 +870,71 @@ function mount(root, ctx = {}) {
         const paths = {plane:'M2 13l8-3V3l2-1 2 1v7l8 3v2l-8-1v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 1Z',car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3'};
         const transportIcon = `<svg class="transport-icon" data-transport-icon="${transportType}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${paths[transportType]}"/></svg>`;
         const hhmm = n => String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
+        const zhClock = window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans';
+        const timeKind = zhClock ? 'text' : 'time';
+        const timeShown = n => zhClock ? window.GoNowI18n.time(n) : hhmm(n);
         const canEditTime = !yours && !ctx.shared && !tray && !print && !flightEdit && !i.textTime && i.kind !== 'prep';
         const travelTime = i.kind === 'travel';
         // Reuse persisted manualTime/estimate and duration; explicit arrival is start + duration.
         const arrivalEstimate = travelTime && (!i.manualTime || i.estimate);
         const showArrivalEstimate = travelTime && i.manualTime && i.estimate;
-        const editor = canEditTime && editingTime === on + '|' + i.id ? `<form class="db-time-editor" data-testid="activity-time-form" novalidate><p>${travelTime ? 'Edit departure time' : 'Edit scheduled time'}${i.locked || i.booked ? ' · stays locked' : ''}</p><fieldset><legend>${travelTime ? 'Travel time' : 'Activity time'}</legend><label>${travelTime ? 'Departure' : 'Start'}<input name="start" type="time" value="${hhmm(i.start)}" required></label><label>${travelTime ? 'Arrival' : 'End'} <span data-time-estimate>${travelTime ? (arrivalEstimate ? '(est. from travel duration)' : '') : i.estimate ? '(estimate from default duration)' : ''}</span><input name="end" type="time" ${travelTime && !arrivalEstimate ? 'data-manual="true"' : ''} value="${hhmm(i.end)}"></label><label ${travelTime ? 'hidden' : ''}>Duration (minutes)<input name="duration" type="number" min="1" value="${Math.max(1, (i.end ?? 0) - (i.start ?? 0)) || i.duration}"></label><button>${travelTime ? 'Save departure time' : 'Save activity time'}</button></fieldset><p role="alert" data-testid="activity-time-error"></p><button type="button" data-db-action="close-time">Close time editor</button></form>` : '';
+        const editor = canEditTime && editingTime === on + '|' + i.id ? `<form class="db-time-editor" data-testid="activity-time-form" novalidate><p>${tx(travelTime ? 'Edit departure time' : 'Edit scheduled time')}${i.locked || i.booked ? ' · ' + tx('stays locked') : ''}</p><fieldset><legend>${tx(travelTime ? 'Travel time' : 'Activity time')}</legend><label>${tx(travelTime ? 'Departure' : 'Start')}<input name="start" type="${timeKind}" value="${timeShown(i.start)}" required></label><label>${tx(travelTime ? 'Arrival' : 'End')} <span data-time-estimate>${travelTime ? (arrivalEstimate ? tx('(est. from travel duration)') : '') : i.estimate ? tx('(estimate from default duration)') : ''}</span><input name="end" type="${timeKind}" ${travelTime && !arrivalEstimate ? 'data-manual="true"' : ''} value="${timeShown(i.end)}"></label><label ${travelTime ? 'hidden' : ''}>${tx('Duration (minutes)')}<input name="duration" type="number" min="1" value="${Math.max(1, (i.end ?? 0) - (i.start ?? 0)) || i.duration}"></label><button>${tx(travelTime ? 'Save departure time' : 'Save activity time')}</button></fieldset><p role="alert" data-testid="activity-time-error"></p><button type="button" data-db-action="close-time">${tx('Close time editor')}</button></form>` : '';
         const blocker = tray ? (i.rules || []).find(r => !r.optional && !r.unconfirmed && r.minAge && (Array.isArray(ctx.ages)?ctx.ages:[]).filter(function(x){return (typeof x==='number'||typeof x==='string')&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=110;}).map(Number).some(age => age < r.minAge)) : null;
         const detail = yours ? '' : ((ctx.detail ? ctx.detail(src, on, i) : '') + (tray ? (i.rules || []).map(r => `<p>${esc(r.text || r)}</p>`).join('') : ''));
         const open = !!detail && (print || session.open.has(on + '|' + i.id));
         const title = i.flight&&!ctx.flightAnswers?.flightsStep?(flightDirection==='arrival'?'Sample · lands ~5:30 PM':'Sample · departs ~10:00 AM'):(!tray && ctx.titleFor && ctx.titleFor(src, on, i)) || i.title;
         // Arrival/Return supplies direction; retain full wording for assistive technology.
         const cardTitle = flightDirection ? title.replace(/\b(?:lands|departs)\s*/i, '') : title;
+        const viewTitle = (i.custom || i.userEdited) ? title : tx(title);
+        const viewCard = (i.custom || i.userEdited) ? cardTitle : tx(cardTitle);
         const movable = !i.locked && i.kind !== 'prep' && !print;
         const canLock = !tray && !print && (lockable(i) || fixedBooking(i));
         const classes = ['db-pair', yours && 'db-yours', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
             i.kind === 'prep' && 'db-prep', i.flex && 'db-free', detail && 'db-expandable', open && 'is-open',
             picked?.id === i.id && picked.zone === (tray ? 'tray' : 'day') && 'db-picked'].filter(Boolean).join(' ');
-        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>Needs a time</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
+        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? tx('Pick a time') : tx('Schedule')}</button>${i.needsTime ? '<small>'+tx('Needs a time')+'</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
         const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
-        const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
+        const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> '+tx('Locked')+'</span>' : '';
         const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
         const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
-            (_, start, action, icon, end) => start + icon + '<span>' + menuLabels[action] + '</span>' + end);
+            (_, start, action, icon, end) => start + icon + '<span>' + tx(menuLabels[action]) + '</span>' + end);
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
-        const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
+        const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">'+tx('Swap')+'</button>' : '';
         const availableActions = actions;
-        const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>Remove from day</span></button>'):'';
-        const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+' Add it again').replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+' Move to another day')).replace(/<button /g, '<button role="menuitem" ');
+        const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>'+tx('Remove from day')+'</span></button>'):'';
+        const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+tx('Add it again')).replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+tx('Move to another day'))).replace(/<button /g, '<button role="menuitem" ');
         const hasMenu = !yours && !tray && !print && (i.custom || i.kind !== 'prep');
-        const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="More actions for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
+        const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="${esc(tx('More actions for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
         const menu = hasMenu ? `<div hidden id="db-more-${uid}" data-testid="db-more-menu" role="menu">${menuItems}</div>` : '';
         const controls = yours ? '' : (moves || canLock || hasMenu ? `<div class="db-controls">${tray ? moves : menuButton}${canLock ? lockButton(i, title, uid) : ''}</div>` : '');
         const durationText = `${i.estimate ? '~' : ''}${i.duration} min`;
         const noteId = 'db-note-' + uid;
         const described = i.notes?.length ? ` aria-describedby="${esc(i.notes.map((_, index) => noteId + '-' + index).join(' '))}"` : '';
-        const placeText = tray ? '' : `${esc(i.place)}${i.estimate ? ' · ' + durationText : ''}`;
+        const placeText = tray ? '' : `${esc((i.custom || i.userEdited) ? i.place : tx(i.place))}${i.estimate ? ' · ' + ((typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? (i.estimate ? '约' : '') + i.duration + ' 分钟' : durationText) : ''}`;
         const elIcons = '';
         const heading = detail
-            ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}><strong title="${esc(title)}">${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
-            : `<strong id="db-title-${uid}" title="${esc(title)}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}>${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
-        const compact=(a,b)=>{const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
-        const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${canEditTime ? 'Edit time: ' : ''}${esc(i.flight ? cardFlightTime || i.textTime : i.textTime || clock(i.start) + ' to ' + clock(i.end) + (showArrivalEstimate ? ' estimated arrival' : ''))}">${i.flight||i.flightDirection ? (flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(i.textTime) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> est.</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
-        const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="Details for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
+            ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}><strong title="${esc(viewTitle)}">${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
+            : `<strong id="db-title-${uid}" title="${esc(viewTitle)}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}>${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
+        const compact=(a,b)=>{if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.timeRange(a,b);const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
+        const timeSpoken = i.textTime ? tx(i.textTime) : (zhClock ? timeShown(i.start) + '–' + timeShown(i.end) : clock(i.start) + ' to ' + clock(i.end));
+        const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${esc((canEditTime ? (zhClock ? tx('Edit time') + ' ' : 'Edit time: ') : '') + (i.flight ? tx(cardFlightTime || i.textTime || title) : timeSpoken + (showArrivalEstimate ? ' ' + (zhClock ? tx('estimated arrival') : 'estimated arrival') : '')))}">${i.flight||i.flightDirection ? tx(flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(tx(i.textTime)) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> '+tx('est.')+'</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
+        const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="${esc(tx('Details for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
         const hasPhoto = !tray && !transport && ctx.photoFor && ctx.photoFor(src);
         const kindPaths = {meal:'M4 10h16M6 10v8a2 2 0 002 2h8a2 2 0 002-2v-8M8 10V6m8 4V6', shop:'M4 9l2-5h12l2 5M4 9h16v11H4zM9 20v-6h6v6', rest:'M4 15c2-5 14-5 16 0M8 15v3m8-3v3M8 8h.01M16 8h.01', activity:'M4 17l5-9 4 5 3-4 4 8'};
         const kindName = /shop|mall|market|store/i.test(i.title||'') ? 'shop' : (i.kind==='meal' || /breakfast|lunch|dinner|brunch|cafe/i.test(i.title||'')) ? 'meal' : (i.kind==='prep' || i.kind==='rest' || i.flex || /rinse|shower|makeup|rest|change|pool|nap|downtime|free time/i.test(i.title||'')) ? 'rest' : 'activity';
         const kindIcon = `<svg class="transport-icon kind-icon" data-kind-icon="${kindName}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${kindPaths[kindName]}"/></svg>`;
         const media = tray ? '' : (transport ? transportIcon : hasPhoto ? `<img class="db-thumb" src="${esc(ctx.photoFor(src))}" alt=""${ctx.photoCredit && ctx.photoCredit(src) ? ` title="${esc(ctx.photoCredit(src))}"` : ''}>` : kindIcon);
-        const autoTag = i.kind === 'prep' ? '<span class="db-tag">auto</span>' : '';
+        const autoTag = i.kind === 'prep' ? '<span class="db-tag">'+tx('auto')+'</span>' : '';
         const lockedLabel = !fixedBooking(i) ? 'Locked time — unlock to move' : 'Locked booking — times are fixed';
-        return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(title + '. ' + lockedLabel) + '"' : ''}>
+        return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${i.custom || i.userEdited ? ' data-user-content' : ''}${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(viewTitle + '. ' + tx(lockedLabel)) + '"' : ''}>
             ${media}
             <div class="db-activity" data-testid="db-activity">
-                ${heading}${yours ? '<em class="db-yours-label">Yours</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>Edit flight</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
+                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="${tx('Flight time')}" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
 
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
                 ${tray ? controls : ''}
-                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(i.overlapNote)}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(note)+'">'+esc(note)+'</span> · <button data-flight-conflict-edit>Edit</button>':'Heads-up: '+esc(note)}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">DAN guidance</a>` : ''}</p>`).join('')}
+                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(showNote(i.overlapNote))}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(showNote(note))+'">'+esc(showNote(note))+'</span> · <button data-flight-conflict-edit>'+tx('Edit')+'</button>':tx('Heads-up:')+' '+esc(showNote(note))}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">${tx('DAN guidance')}</a>` : ''}</p>`).join('')}
             </div>
             ${tray ? '' : (controls || plus ? `<div class="db-side">${controls}${plus}</div>` : '')}
             ${menu}
@@ -908,7 +960,7 @@ function mount(root, ctx = {}) {
         const cloud=window.goNowAccount;if(!cloud?.group||cloud.owner())return false;
         if(action==='time'){
             const dialog=document.createElement('dialog');dialog.dataset.testid='group-time-suggestion';
-            dialog.innerHTML='<form><label>Time<input type="time" required name="time"></label><button>Send suggestion</button><button type="button" data-close>Cancel</button></form>';
+            dialog.innerHTML='<form><label>Time<input type="time" required name="time"></label><button>Send suggestion</button><button type="button" data-close>'+tx('Cancel')+'</button></form>';
             document.body.append(dialog);dialog.showModal();dialog.oncancel=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>dialog.remove();
             dialog.querySelector('form').onsubmit=e=>{e.preventDefault();cloud.change(item.id,{time:clock(toTime(dialog.querySelector('input').value)),title:item.title});dialog.remove();};
         }else cloud.change(item.id,{action,title:item.title,...extra});
@@ -919,7 +971,7 @@ function mount(root, ctx = {}) {
         const dialog = document.createElement('dialog');
         dialog.dataset.testid = 'unlock-confirm';
         dialog.addEventListener('cancel', () => dialog.remove());
-        dialog.innerHTML = '<p>Unlock this item’s reserved time before changing it?</p><button data-testid="unlock-accept">Unlock this item</button><button data-testid="unlock-decline">Keep reserved time</button>';
+        dialog.innerHTML = '<p>'+tx('Unlock this item’s reserved time before changing it?')+'</p><button data-testid="unlock-accept">'+tx('Unlock this item')+'</button><button data-testid="unlock-decline">'+tx('Keep reserved time')+'</button>';
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-testid=unlock-decline]').onclick = () => dialog.remove();
         dialog.querySelector('[data-testid=unlock-accept]').onclick = () => { // Explicit move/time confirmation can release a reservation; the static tag cannot.
@@ -1008,7 +1060,7 @@ function mount(root, ctx = {}) {
         const dialog=document.createElement('dialog');
         dialog.dataset.testid='move-conflict'; dialog.setAttribute('role','alertdialog');
         dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','conflict-title');
-        dialog.innerHTML='<h2 id="conflict-title">This time overlaps</h2><ul>'+hits.map(i=>'<li>'+esc(i.title)+' · '+range(i.start,i.end)+'</li>').join('')+'</ul>'+hits.map(i=>'<button type="button" data-testid="conflict-replace" data-id="'+esc(i.id)+'" '+(i.locked?'disabled':'')+'>Replace '+esc(i.title)+'</button>'+(i.locked?'<p>Locked reservation — unlock it first to replace.</p>':'')).join('')+'<button type="button" data-testid="conflict-shift">Shift it later</button><button type="button" data-testid="conflict-keep">Keep both</button><button type="button" data-cancel>Cancel</button><p role="status"></p>';
+        dialog.innerHTML='<h2 id="conflict-title">'+tx('This time overlaps')+'</h2><ul>'+hits.map(i=>'<li>'+esc(tx(i.title))+' · '+range(i.start,i.end)+'</li>').join('')+'</ul>'+hits.map(i=>'<button type="button" data-testid="conflict-replace" data-id="'+esc(i.id)+'" '+(i.locked?'disabled':'')+'>'+tx('Replace')+' '+esc(tx(i.title))+'</button>'+(i.locked?'<p>'+tx('Locked reservation — unlock it first to replace.')+'</p>':'')).join('')+'<button type="button" data-testid="conflict-shift">'+tx('Shift it later')+'</button><button type="button" data-testid="conflict-keep">'+tx('Keep both')+'</button><button type="button" data-cancel>'+tx('Cancel')+'</button><p role="status"></p>';
         const opener=document.activeElement;
         root.append(dialog);dialog.showModal();
         const close=()=>{dialog.close();dialog.remove();opener?.focus();};
@@ -1051,10 +1103,10 @@ function mount(root, ctx = {}) {
         const dialog = document.createElement('dialog');
         dialog.addEventListener('cancel', () => dialog.remove());
         dialog.dataset.testid = mode === 'again' ? 'add-again-dialog' : mode === 'move-day' ? 'move-day-dialog' : 'schedule-dialog';
-        const title = mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule';
-        const explanation = mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '';
+        const title = tx(mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule');
+        const explanation = tx(mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '');
         dialog.setAttribute('aria-labelledby', 'db-transfer-title');
-        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>Target date<select name="date">${sourcePlan().days.map(d => `<option ${d.date === date ? 'selected' : ''}>${d.date}</option>`).join('')}</select></label><label>${mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)'}${mode === 'schedule' ? '' : ' — optional'}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>End clock time (AM/PM) — optional<input name="end" type="time"></label><p>Start only: end is an estimate from default duration.</p>' : ''}<button>${mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule'}</button><button type="button" data-cancel>Cancel</button><p role="alert"></p></form>`;
+        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>${tx('Target date')}<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-cancel]').onclick = () => dialog.remove();
         dialog.querySelector('form').onsubmit = e => {
@@ -1092,7 +1144,7 @@ function mount(root, ctx = {}) {
         if(root.querySelector('[data-testid=add-own-sheet]'))return;
         const dialog=document.createElement('dialog');dialog.className='add-own-sheet';dialog.dataset.testid='add-own-sheet';
         dialog.setAttribute('aria-labelledby','add-own-title');
-        dialog.innerHTML=`<h2 id="add-own-title">Add my own</h2><form novalidate><label>Name<input name="name" data-testid="add-own-name" required maxlength="100"></label><label>Start<input name="start" data-testid="add-own-start" type="time" required></label><label>End <small>(optional)</small><input name="end" data-testid="add-own-end" type="time"></label><label>Place <small>(optional)</small><input name="place" data-testid="add-own-place" maxlength="100"></label><label class="row"><input name="booked" type="checkbox" data-testid="add-own-booked">Booked</label><p role="alert" data-testid="add-own-note"></p><div class="row"><button data-testid="add-own-submit">Add</button><button type="button" data-own-cancel>Cancel</button></div></form>`;
+        dialog.innerHTML=`<h2 id="add-own-title">${tx('Add my own')}</h2><form novalidate><label>${tx('Name')}<input name="name" data-testid="add-own-name" required maxlength="100"></label><label>${tx('Start')}<input name="start" data-testid="add-own-start" type="time" required></label><label>${tx('End')} <small>${tx('(optional)')}</small><input name="end" data-testid="add-own-end" type="time"></label><label>${tx('Place')} <small>${tx('(optional)')}</small><input name="place" data-testid="add-own-place" maxlength="100"></label><label class="row"><input name="booked" type="checkbox" data-testid="add-own-booked">${tx('Booked')}</label><p role="alert" data-testid="add-own-note"></p><div class="row"><button data-testid="add-own-submit">${tx('Add')}</button><button type="button" data-own-cancel>${tx('Cancel')}</button></div></form>`;
         root.append(dialog);
         const close=()=>{dialog.close();dialog.remove();root.querySelector('[data-testid=day-add-own]')?.focus();};
         dialog.oncancel=e=>{e.preventDefault();close();};dialog.querySelector('[data-own-cancel]').onclick=close;
@@ -1100,7 +1152,7 @@ function mount(root, ctx = {}) {
         form.onsubmit=e=>{
             e.preventDefault();const title=form.elements.name.value.trim(),start=toTime(form.elements.start.value),end=form.elements.end.value?toTime(form.elements.end.value):null;
             const note=dialog.querySelector('[role=alert]');
-            if(!title || start===null){note.textContent='Add a name and start time';return;}
+            if(!title || start===null){note.textContent=tx('Add a name and start time');return;}
             if(end!==null && end<=start){note.textContent='End must be after start';return;}
             const item={id:'custom-'+Date.now(),title,preferred:start,duration:end===null?60:end-start,estimate:end===null,place:form.elements.place.value.trim()||'Other',locked:form.elements.booked.checked,booked:form.elements.booked.checked,custom:true,manualTime:true};
             if(block(item,date,on=>addToDay(on,{...item,time:clock(start)}),dialog))return;
@@ -1189,12 +1241,12 @@ function mount(root, ctx = {}) {
         const bits = parts.filter(part => part && (part.short || part.text));
         if (!bits.length) return '';
         const iconFor = part => part.icon && legPaths[part.icon] ? `<svg class="db-leg-icon" data-transport-icon="${part.icon}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${legPaths[part.icon]}"/></svg>` : '';
-        const body = bits.map(part => iconFor(part) + esc(part.short || part.text)).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
+        const body = bits.map(part => iconFor(part) + esc(tx(part.short || part.text))).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
         const details = bits.map(part => part.detail).filter(Boolean);
         const line = details.length
             ? `<button type="button" class="db-leg-label" data-testid="db-leg-toggle" aria-expanded="false">${body}</button>`
             : `<span class="db-leg-label">${body}</span>`;
-        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(detail)}</p>`).join('')}</div>` : '';
+        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(tx(detail))}</p>`).join('')}</div>` : '';
         return `<div class="db-leg-wrap" data-testid="db-leg-wrap"><div class="db-leg" data-testid="db-leg">${line}</div>${more}</div>`;
     }
     function atHotel(name) {
@@ -1276,7 +1328,7 @@ function mount(root, ctx = {}) {
             if (i.travel && i.travel.label && !parked) {
                 const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
                 const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
-                parts.push({short: shortHop(i.travel.label), detail: [i.travel.label, i.place || '', when].filter(Boolean).join(' · '), icon: hopIcon});
+                parts.push({short: tx(shortHop(i.travel.label)), detail: [showTravel(i.travel.label), tx(i.place || ''), when].filter(Boolean).join(' · '), icon: hopIcon});
             }
             if (isConnector(i)) { parts.push(connectorBit(i)); prevShown = i; return; }
             prevShown = i;
@@ -1306,21 +1358,23 @@ function mount(root, ctx = {}) {
         previousConflicts = new Map(result.conflicts.map(c => [c.id + '|' + c.note, true]));
         const summary = result.conflicts.length ? `${result.conflicts.length} heads-up` : 'All clear';
         const chips = sourcePlan().days.map((day, index) => {
-            const weekday = new Date(day.date + 'T12:00:00Z').toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'});
+            const weekday = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.weekday(day.date) : new Date(day.date + 'T12:00:00Z').toLocaleDateString('en-US', {weekday: 'short', timeZone: 'UTC'});
             const label = weekday + ' ' + Number(day.date.slice(-2));
             // v2 date strip: weekday, big date numeral, and a dot when the day has stops (no dot = empty day).
             const filled = (day.date === date ? result : dayResult(days[day.date] || buildSuggested(day.date), day.date)).items.length > 0;
-            return `<button type="button" data-db-action="day" data-date="${day.date}" data-testid="db-day-${day.date}" aria-pressed="${day.date === date}"${ctx.dayHead ? ` aria-label="Day ${index + 1} · ${label}${filled ? '' : ' · nothing planned'}"` : ''} class="db-date${filled ? '' : ' db-date-empty'}">${ctx.dayHead ? `<span class="db-day-num">Day ${index + 1}</span> ` : ''}<span class="db-wd">${weekday}</span> <span class="db-dn">${Number(day.date.slice(-2))}</span></button>`;
+            const dayName = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.t('day.title', {n: index + 1}) : ('Day ' + (index + 1));
+            const dayWhen = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(day.date, {weekday:'short', month:'short', day:'numeric'}) : label;
+            return `<button type="button" data-db-action="day" data-date="${day.date}" data-testid="db-day-${day.date}" aria-pressed="${day.date === date}"${ctx.dayHead ? ` aria-label="${dayName} · ${dayWhen}${filled ? '' : ' · ' + tx('nothing planned')}"` : ''} class="db-date${filled ? '' : ' db-date-empty'}">${ctx.dayHead ? `<span class="db-day-num">${dayName}</span> ` : ''}<span class="db-wd">${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.weekday(day.date) : weekday}</span> <span class="db-dn">${Number(day.date.slice(-2))}</span></button>`;
         }).join('');
         const index = dayIndex(date);
         const card = inner => ctx.dayHead
             ? `<section class="card day db-daycard" id="day-${index}" data-testid="plan-day" data-date="${date}">${ctx.dayHead(date)}${inner}${ctx.dayFooter ? ctx.dayFooter(date) : ''}</section>`
             : inner;
         const edited = dayEdited(date);
-        content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
-            <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
-            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
-            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}</div>
+        content.innerHTML = `<div class="db-heading"><h2>${tx(ctx.dayHead ? 'Your days' : 'Build your day')}</h2><span class="db-summary" data-testid="db-summary">${tx(summary)}</span></div>
+            <div class="db-days" data-testid="db-day" role="group" aria-label="${esc(tx('Oahu day'))}">${chips}</div>
+            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
+            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
@@ -1334,7 +1388,7 @@ function mount(root, ctx = {}) {
         if (ctx.afterRender) ctx.afterRender(content, date);
         const pending=d.unscheduled;
         if(pending.length && !ctx.shared && typeof content.querySelector === 'function') {
-            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>Needs a time</h3></section>');
+            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>'+tx('Needs a time')+'</h3></section>');
             // Only untimed items get scheduling controls; the day has no ideas chest.
             const tray=document.createElement('div');tray.className='db-tray';tray.dataset.testid='db-tray';tray.innerHTML=pending.map(i=>pair(i,true)).join('');
             content.querySelector('[data-testid=needs-time]').append(tray);
@@ -1564,8 +1618,21 @@ function mount(root, ctx = {}) {
     });
     // Start, End and Duration stay in sync: Start keeps the duration, End sets the duration, Duration sets the end.
     // Listen to change too: some mobile time pickers only fire change.
-    const hm = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? Number(v.slice(0,2))*60 + Number(v.slice(3)) : null;
-    const fmt = m => m >= 0 && m < 1440 ? String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0') : '';
+    function hm(v){
+        const raw = String(v || '').trim();
+        const iso = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw);
+        if (iso) return Number(iso[1]) * 60 + Number(iso[2]);
+        const en = /^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i.exec(raw);
+        if (en) { let h = Number(en[1]) % 12; if (en[3].toUpperCase() === 'PM') h += 12; return h * 60 + Number(en[2]); }
+        const zh = /^(上午|中午|下午|晚上)\s*(\d{1,2}):([0-5]\d)$/.exec(raw);
+        if (zh) { let h = Number(zh[2]) % 12; if (zh[1] === '中午') h = 12; else if (zh[1] === '下午' || zh[1] === '晚上') h += 12; return h * 60 + Number(zh[3]); }
+        return null;
+    }
+    const fmt = m => {
+        if (!(m >= 0 && m < 1440)) return '';
+        if (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.time(m);
+        return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    };
     function syncTime(e) {
         const form = e.target.closest('.db-time-editor');
         if (!form || !['start','end','duration'].includes(e.target.name)) return;
@@ -1582,7 +1649,7 @@ function mount(root, ctx = {}) {
         const a={...(ctx.flightAnswers||{})};window.GoNowFlights.migrate(a);
         // Keep the curated sample's times until the traveler edits them.
         if(!a.flightsStep&&sourcePlan().id==='oahu-demo-2026-11'){a.arrivalTime ||= '17:30';a.returnTime ||= flightTime||'';}
-        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>Edit flights</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>Save flights</button><button data-close-flights>Cancel</button>';document.body.append(sheet);
+        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>Edit flights</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>Save flights</button><button data-close-flights>'+tx('Cancel')+'</button>';document.body.append(sheet);
         const close=()=>{sheet.close();sheet.remove();root.querySelector('[data-testid=edit-flight]')?.focus();};
         sheet.querySelector('[data-close-flights]').onclick=close;sheet.oncancel=e=>{e.preventDefault();close();};
         sheet.querySelector('[data-save-flights]').onclick=()=>{
@@ -1647,7 +1714,7 @@ function mount(root, ctx = {}) {
             reviewTransfers(current(),item);
             item.originalTitle ||= item.title; item.title=cleanTimeTitle(item.title,item.preferred);
             Object.assign(item,{preferred:start,duration:length,manualTime:true,estimate: !touched,hoursOk:!!blockedOn({...item,preferred:start,duration:length},date,ruleContext())});
-            sortDay(date); save(); closeTime(); announce(item.kind === 'travel' ? 'Departure time updated.' : 'Activity time updated.');
+            sortDay(date); save(); closeTime(); announce(tx(item.kind === 'travel' ? 'Departure time updated.' : 'Activity time updated.'));
             },{explicit:true});
             return;
         }
@@ -1818,8 +1885,9 @@ function mount(root, ctx = {}) {
         editableItems: () => sourcePlan().days.flatMap(day => {
             const stored = days[day.date] || buildSuggested(day.date);
             const fixed = i => !!(i.locked || i.booked || ['flight','travel','stay'].includes(i.kind));
-            return dayResult(stored, day.date).items.map(i => ({id:i.id, title:String(i.title||''), date:day.date, start:i.start ?? null, kind:i.kind||'activity', category:i.category||'', locked:fixed(i)}))
-                .concat((stored.unscheduled||[]).map(i => ({id:i.id, title:String(i.title||''), date:day.date, start:null, kind:i.kind||'activity', category:i.category||'', locked:fixed(i)})));
+            const row = (i, start) => Object.assign(editFields(i, day.date, start), {placeZh: tx(i.place || place(i.title || '')), locked: fixed(i)});
+            return dayResult(stored, day.date).items.map(i => row(i, i.start ?? null))
+                .concat((stored.unscheduled||[]).map(i => row(i, null)));
         }),
         applyEdits: ops => {
             const before = clone(days), dates = sourcePlan().days.map(d => d.date), done = [];
@@ -1894,7 +1962,7 @@ function mount(root, ctx = {}) {
 }
 const active = () => (session.active && session.active.root.isConnected ? session.active : null);
 window.DayBuilder = {convert,slotCandidates,estimateTravel,parseClock:parse,closedOn,blockedOn,nearestAllowed,operatingRules,canShiftUnlocked,cleanTimeTitle, overlaps, shiftConflicts,replanStay,setStay: name => {stayOverride=name||'';},parseDuration, buildSuggested, reflow, commuteMinutes, mount, render: mount, trayItems, clock, range,
-    toggleLock, exportDays, importDays, importForPlan, sourceOf,
+    toggleLock, exportDays, importDays, importForPlan, sourceOf, editFields,
     selectDay: (date, focus) => active()?.selectDay(date, focus),
     openTime: (date, id) => active()?.openTime(date, id),
     timeInstances: identity => active()?.timeInstances(identity) || [],
