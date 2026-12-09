@@ -8,22 +8,30 @@ const path = require('path');
 const { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const TYPES = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.woff2':'font/woff2','.woff':'font/woff'};
-const BRANDS = ['International Market Place','Aloha Landing','Dive Oʻahu','Dive Oahu','Over Easy','Kalapawai Market','Kalapawai','Twin Fin','X-Treme','Halekulani','Plumeria','Greetwell','Open-Meteo','OpenStreetMap','Wikimedia','Island Vintage Coffee','Leonard’s Bakery',"Leonard's Bakery",'Musubi Cafe Iyasume','Rainbow Drive-In','Helena’s Hawaiian Food',"Helena's Hawaiian Food",'Giovanni’s Shrimp Truck',"Giovanni's Shrimp Truck",'Matsumoto Shave Ice','Marukame Udon','Ono Seafood','La Mer','Holoholo','TheBus','Google','GoNow','Pexels','Leaflet','Gemini','Apple','Lyft','Senia','Oyster','Fora','UberX','Uber','PADI','DAN','HOLO','AI','EN'];
+const BRANDS = ['International Market Place','Aloha Landing','Dive Oʻahu','Dive Oahu','Over Easy','Kalapawai Market','Kalapawai','Twin Fin','X-Treme','Halekulani','Plumeria','Greetwell','Open-Meteo','OpenStreetMap','Wikimedia Commons','Wikimedia','Island Vintage Coffee','Leonard’s Bakery',"Leonard's Bakery",'Musubi Cafe Iyasume','Rainbow Drive-In','Helena’s Hawaiian Food',"Helena's Hawaiian Food",'Giovanni’s Shrimp Truck',"Giovanni's Shrimp Truck",'Matsumoto Shave Ice','Marukame Udon','Ono Seafood','La Mer at Halekulani','Senia Chinatown','Highway Inn','La Mer','Holoholo','TheBus','Google','GoNow','Pexels','Leaflet','Gemini','Apple','Lyft','Senia','Oyster','Fora','UberX','Uber','PADI','DAN','HOLO','AI'];
 const LEAK_JS = `()=>{
  const vis=e=>{if(!e)return false;const r=e.getClientRects();if(!r.length)return false;const cs=getComputedStyle(e);return cs.visibility!=='hidden'&&cs.display!=='none'};
- const skip='script,style,.leaflet-tile-pane,.leaflet-control-attribution,[data-user-content],.image-label,.photo-credit,[data-testid=lang-toggle]';
+ const skip='script,style,.leaflet-tile-pane,.leaflet-control-attribution,[data-user-content],[data-testid=lang-toggle]';
  const out=[];
  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
- while((n=w.nextNode())){const t=n.nodeValue.replace(/\\s+/g,' ').trim();if(!t)continue;const p=n.parentElement;if(!p||p.closest(skip))continue;if(!vis(p))continue;if(/[A-Za-z]{2,}/.test(t))out.push(t.slice(0,140));}
- document.querySelectorAll('[aria-label],[placeholder],[title]').forEach(e=>{if(e.closest(skip)||e.closest('.leaflet-tile-pane'))return;['aria-label','placeholder','title'].forEach(a=>{const v=e.getAttribute(a);if(v&&/[A-Za-z]{2,}/.test(v))out.push(a+'='+v.slice(0,120));});});
+ while((n=w.nextNode())){const t=n.nodeValue.replace(/\\s+/g,' ').trim();if(!t)continue;const p=n.parentElement;if(!p||p.closest(skip))continue;if(!vis(p))continue;if(/[A-Za-z]{2,}/.test(t))out.push(t.slice(0,160));}
+ document.querySelectorAll('[alt],[aria-label],[placeholder],[title]').forEach(e=>{if(e.closest(skip)||e.closest('.leaflet-tile-pane'))return;['alt','aria-label','placeholder','title'].forEach(a=>{const v=e.getAttribute(a);if(v&&/[A-Za-z]{2,}/.test(v))out.push(a+'='+v.slice(0,140));});});
  return [...new Set(out)];
 }`;
+BRANDS.sort((a, b) => b.length - a.length);
+function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function englishLeft(text) {
-  let rest = String(text).replace(/^(aria-label|placeholder|title)=/, '');
+  let rest = String(text).replace(/^(aria-label|placeholder|title|alt)=/, '');
+  if (rest.trim() === 'HA 11') return '';
   if (/^[\w.-]+\.(com|gov|org|net)( ?↗)?$/.test(rest.trim())) return '';
-  for (const brand of BRANDS) rest = rest.split(brand).join(' ');
+  for (const brand of BRANDS) rest = rest.replace(new RegExp('(?<![A-Za-z])' + escapeRe(brand) + '(?![A-Za-z])', 'g'), ' ');
   return rest;
 }
+assert.ok(leaksOf(['MAIN MENU']).length, 'AI must not eat MAIN');
+assert.ok(leaksOf(['TENT']).length, 'EN is not an allowlisted word');
+assert.ok(leaksOf(['AIR MENU']).length, 'AI must not eat AIR');
+assert.equal(leaksOf(['AI']).length, 0);
+assert.equal(leaksOf(['GoNow']).length, 0);
 function leaksOf(list) { return list.filter(item => /[A-Za-z]{2,}/.test(englishLeft(item))); }
 
 function startServer() {
@@ -65,6 +73,7 @@ function startServer() {
     return result.result.value;
   };
   const found = {};
+  const rawSeen = {};
   async function boot(width) {
     await send('Emulation.setDeviceMetricsOverride', {width, height: width < 700 ? 800 : 900, deviceScaleFactor: 1, mobile: width < 700});
     await send('Page.navigate', {url: base + '?lang=zh-Hans&fast=1'});
@@ -76,19 +85,106 @@ function startServer() {
   }
   async function grab(width, name) {
     const raw = await evalJs('(' + LEAK_JS + ')()');
+    rawSeen[width] = rawSeen[width] || new Set();
+    raw.forEach(item => rawSeen[width].add(item));
     leaksOf(raw).forEach(item => { found[width] = found[width] || []; found[width].push(name + ': ' + item); });
+  }
+  async function waitFor(expr, label) {
+    for (let i = 0; i < 40; i++) { if (await evalJs(expr)) return; await sleep(120); }
+    throw new Error(label || 'timed out');
   }
   async function click(sel) { return evalJs('(document.querySelector(' + JSON.stringify(sel) + ')||{click(){return false}}).click()||true'); }
   async function openDemo() {
     await click('[data-testid=demo-oahu]');
     for (let i = 0; i < 40; i++) { if (await evalJs(`!!document.querySelector('[data-testid=db-more]')`)) return; await sleep(120); }
   }
+  async function setField(sel, value) {
+    await evalJs(`var el=document.querySelector(${JSON.stringify(sel)}); el.value=${JSON.stringify(value)}; el.dispatchEvent(new Event('input',{bubbles:true}));`);
+  }
+  async function localFlow(width) {
+    await evalJs(`document.querySelector('[data-testid=mode-option][data-value=local]').click()`);
+    await sleep(200);
+    await setField('[data-testid=local-city]', 'Honolulu');
+    await click('[data-testid=local-start]');
+    await waitFor(`!!document.querySelector('[data-testid=opt-scenic]')`, 'local style');
+    await grab(width, 'local-style');
+    await evalJs(`document.querySelector('input[name=styles][value=scenic]').click()`);
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-testid=food-chip]')`, 'local food');
+    await grab(width, 'local-food');
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-testid=pace-summary]')`, 'local pace');
+    await grab(width, 'local-pace');
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-testid=local-plan]')`, 'local plan');
+    await grab(width, 'local-plan');
+  }
+  async function questions(width, forkYes) {
+    await boot(width);
+    await setField('[data-testid=home-destination]', 'Oahu');
+    await click('[data-testid=start-new-trip]');
+    await waitFor(`!!document.querySelector('[data-testid=start-from]')`, 'origin');
+    await grab(width, 'q-origin');
+    await setField('[data-testid=start-from]', 'Los Angeles');
+    await click('[data-testid=start-next]');
+    await waitFor(`!!document.querySelector('[data-testid=date-start]')`, 'dates');
+    await grab(width, 'q-dates');
+    await setField('[data-testid=date-start]', '2026-12-20');
+    await setField('[data-testid=date-end]', '2026-12-24');
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-testid=arrival-flight]')`, 'flights');
+    await grab(width, 'q-flights');
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('input[name=budgetChoice]')`, 'budget');
+    await grab(width, 'q-budget');
+    await evalJs(`document.querySelector('input[name=budgetChoice][value="3000"]').click()`);
+    await sleep(200);
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('input[name=who]')`, 'who');
+    await grab(width, 'q-who');
+    await evalJs(`document.querySelector('input[name=who][value=couple]').click()`);
+    await sleep(250);
+    await grab(width, 'q-track');
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-age]')`, 'ages');
+    await grab(width, 'q-ages');
+    await evalJs(`document.querySelectorAll('[data-age]').forEach(el=>{el.value='30'; el.dispatchEvent(new Event('input',{bubbles:true}));});`);
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('input[name=styles]')`, 'style');
+    await grab(width, 'q-style');
+    await evalJs(`document.querySelector('input[name=styles][value=scenic]').click()`);
+    await click('[data-testid=q-continue]');
+    await waitFor(`!!document.querySelector('[data-testid=fork-yes]')`, 'fork');
+    await grab(width, 'q-fork');
+    if (forkYes) {
+      await click('[data-testid=fork-yes]');
+      await waitFor(`!!document.querySelector('[data-testid=food-chip]')`, 'food');
+      await grab(width, 'q-food');
+      await click('[data-testid=q-continue]');
+      await waitFor(`!!document.querySelector('[data-testid=pace-summary]')`, 'pace');
+      await grab(width, 'q-pace');
+      await click('[data-testid=q-continue]');
+      await waitFor(`!!document.querySelector('[data-testid=mustdos]')`, 'musts');
+      await grab(width, 'q-musts');
+      await click('[data-testid=q-continue]');
+    } else {
+      await click('[data-testid=fork-no]');
+    }
+    await waitFor(`!!document.querySelector('[data-testid=pick-activities]')`, 'picks');
+    await grab(width, 'pick-activities');
+    await click('[data-testid=pick-next]');
+    await waitFor(`!!document.querySelector('[data-testid=pick-food]')`, 'restaurants');
+    await grab(width, 'pick-food');
+    await click('[data-testid=pick-next]');
+    await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'generated plan');
+    await grab(width, 'generated-plan');
+  }
   for (const width of [320, 390, 1280]) {
     await boot(width);
-    await evalJs(`document.querySelector('[data-testid=mode-option][data-value=local]').click()`);
-    await sleep(250); await grab(width, 'local');
-    await evalJs(`document.querySelector('[data-testid=mode-option][data-value=trip]').click()`);
-    await sleep(200);
+    await localFlow(width);
+    await questions(width, true);
+    await questions(width, false);
+    await boot(width);
     await click('[data-testid=sign-in]'); await sleep(200); await grab(width, 'signin');
     await evalJs(`var d=document.querySelector('dialog[open]'); if(d)d.close();`);
     await openDemo();
@@ -108,28 +204,31 @@ function startServer() {
     await sleep(200); await grab(width, 'move');
     await evalJs(`document.querySelectorAll('dialog[open]').forEach(d=>{d.close(); d.remove();});`);
     if (await evalJs(`!!document.querySelector('[data-testid=edit-picks]')`)) {
-      await click('[data-testid=edit-picks]'); await sleep(300); await grab(width, 'picks');
-      await click('[data-testid=pick-back]'); await sleep(300);
+      await click('[data-testid=edit-picks]');
+      await waitFor(`!!document.querySelector('[data-testid=pick-activities]')`, 'edit picks');
+      await click('[data-testid=pick-next]');
+      await waitFor(`!!document.querySelector('[data-testid=pick-food]')`, 'edit restaurants');
+      await grab(width, 'edit-food');
+      await click('[data-testid=pick-next]');
+      await waitFor(`!!document.querySelector('[data-testid=db-note], [data-testid=confirm-plan]')`, 'plan after picks');
+      await grab(width, 'plan-warning');
     }
-    if (await evalJs(`!!document.querySelector('[data-testid=change-answers]')`)) {
-      await click('[data-testid=change-answers]'); await sleep(250); await grab(width, 'questions');
-      for (let step = 0; step < 8; step++) {
-        if (!(await evalJs(`!!document.querySelector('[data-testid=q-continue]')`))) break;
-        await click('[data-testid=q-continue]'); await sleep(180); await grab(width, 'question-' + (step + 2));
-      }
-    }
-    await evalJs(`if(window.__gonow)window.__gonow.go('plan');`);
-    for (let i = 0; i < 30; i++) { if (await evalJs(`!!document.querySelector('[data-testid=confirm-plan]')`)) break; await sleep(100); }
     if (await evalJs(`!!document.querySelector('[data-testid=confirm-plan]')`)) {
-      await click('[data-testid=confirm-plan]'); await sleep(300); await grab(width, 'prep');
+      await click('[data-testid=confirm-plan]');
+      await waitFor(`!!document.querySelector('[data-testid=trip-prep]')`, 'prep');
+      await grab(width, 'prep');
+      const add = await evalJs(`var b=document.querySelector('[data-testid=packing-add]'); if(b){b.click(); true;} else false`);
+      if (add) { await sleep(200); await grab(width, 'prep-add'); await evalJs(`var b=document.querySelector('[data-testid=form-cancel]'); if(b)b.click();`); }
+      const clear = await evalJs(`var b=document.querySelector('[data-testid=reset-packing]'); if(b){b.click(); true;} else false`);
+      if (clear) { await sleep(200); await grab(width, 'prep-clear'); }
     }
   }
   chrome.kill(); ws.close(); server.close();
-  const summary = [320, 390, 1280].map(w => w + ':' + ((found[w] || []).length)).join(' ');
+  const summary = [320, 390, 1280].map(w => w + ' raw ' + ((rawSeen[w] && rawSeen[w].size) || 0) + ' filtered ' + ((found[w] || []).length)).join(' | ');
   console.log('zh leak counts', summary);
   const all = Object.values(found).flat();
   if (all.length) {
-    console.error(all.slice(0, 40).join('\n'));
+    console.error([...new Set(all.map(item => item.replace(/^[^:]+: /, '')))].slice(0, 50).join('\n'));
     assert.equal(all.length, 0, all.length + ' English leaks');
   }
   console.log('PASS zh leak scan at 320, 390 and 1280');

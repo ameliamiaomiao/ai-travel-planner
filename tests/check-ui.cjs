@@ -53,7 +53,7 @@ assert(!node('view').innerHTML.includes('rank-badge'));
     api.go('ages');
     let html=node('view').innerHTML;
     assert.equal((html.match(/data-age="/g)||[]).length,count);
-    for(let i=0;i<count;i++)assert(html.includes(who==='solo'?'Your age':'Traveler '+(i+1)+' age'));
+    for(let i=0;i<count;i++)assert(html.includes(who==='solo'?'Your age':"Traveler "+(i+1)+"'s age"));
     for(const forbidden of ['ages-25','ages-21','ages-under','Everyone is 25+','Someone is 21–24','Someone is under 21'])assert(!html.includes(forbidden));
     const disabled=()=>/data-testid="q-continue"[^>]* disabled/.test(node('view').innerHTML);
     assert(disabled());
