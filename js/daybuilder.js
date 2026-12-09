@@ -1285,6 +1285,13 @@ function mount(root, ctx = {}) {
     function dayIndex(on) {
         return sourcePlan().days.findIndex(day => day.date === on);
     }
+    function dayEdited(on) {
+        const stored = days[on];
+        if (!stored) return false;
+        const suggested = buildSuggested(on);
+        const sig = list => (list || []).map(i => [i.id, i.preferred ?? '', i.duration ?? '', i.manualTime ? 1 : 0, i.custom ? 1 : 0, i.title].join('\u001f')).join('\u001e');
+        return sig(stored.items) !== sig(suggested.items) || (stored.unscheduled || []).length > 0;
+    }
     function render(focus) {
         const d = current();
         const result = dayResult(d, date);
@@ -1303,11 +1310,12 @@ function mount(root, ctx = {}) {
         const card = inner => ctx.dayHead
             ? `<section class="card day db-daycard" id="day-${index}" data-testid="plan-day" data-date="${date}">${ctx.dayHead(date)}${inner}${ctx.dayFooter ? ctx.dayFooter(date) : ''}</section>`
             : inner;
+        const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
-            ${card(`<div class="day-primary-actions"><button type="button" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button></div>
-            ${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}
+            ${card(`${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}
             <div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
+            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;

@@ -1736,8 +1736,10 @@ body:has(#sheet[open][data-testid=pick-details]) .pick-footer{visibility:hidden;
 .day-head .compact-rings [data-testid=ring-breakdown-toggle]{width:auto;font-size:12px}
 
 /* The two day actions stay on one row on a phone. */
-.day-primary-actions{display:flex;gap:8px;margin:12px 0;align-items:center}
-.day-primary-actions button{min-width:0;min-height:44px;padding:8px 10px;font-size:14px;white-space:nowrap}
+.day-tail{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:4px 0 0}
+.day-tail .day-add-link{display:inline;width:auto;min-width:0;min-height:24px;height:auto;margin:0;padding:8px 0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--ink);font:500 14px/1.45 var(--font-ui);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);white-space:nowrap}
+.day-tail .day-add-link:hover,.day-tail .day-add-link:active{background:transparent;box-shadow:none;color:var(--ink);transform:none}
+.day-tail .day-add-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .day-reset-prompt{margin:8px 0;font-size:12px;line-height:1.5}
 .day-reset-prompt>span{white-space:nowrap}
 .day-reset-prompt button{min-height:44px;margin-right:8px}
@@ -2205,7 +2207,6 @@ input[type=checkbox]:checked::after{clip-path:inset(0 0 0 0)}
 .db-travel{background:transparent;border:0;color:var(--ink-2);font-size:12px;padding:2px 0 2px 14px;margin:2px 0 2px 32px;border-left:1.5px dotted var(--boundary);border-radius:0}
 .db-side button,.db-controls button{box-shadow:none;background:transparent}
 .db-side button:hover,.db-controls button:hover{background:var(--accent-soft)}
-.day-primary-actions button{box-shadow:inset 0 0 0 1px var(--boundary);background:var(--surface);font-size:14px;font-weight:600}
 /* Focus mode: an opened stop becomes one quiet espresso card (one task, one ring). */
 .db-pair.is-open{--bg:#16130F;--surface:#211D18;--card-2:#1B1813;--ink:#F3EDE0;--ink-2:#AEA493;--accent:#F0B429;--accent-text:#F0B429;--on-accent:#16130F;--soft:#443821;--line:#2D2A25;--boundary:#8F8678;--focus:#F0B429;--accent-soft:#352D1E;--glow:#F0B429;--lock-bg:#443821;--warn-soft:#3A2A1E;--warn-text:#F3C9A8;
   background:var(--surface);color:var(--ink);box-shadow:0 18px 40px -18px rgba(22,19,15,.6)}
