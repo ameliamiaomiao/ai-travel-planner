@@ -2213,7 +2213,22 @@ input[type=checkbox]:checked::after{clip-path:inset(0 0 0 0)}
 .db-pair.is-open>.db-activity,.db-pair.is-open .db-detail{background:var(--surface);color:var(--ink)}
 .db-pair.is-open button{color:var(--ink)}
 .db-pair.is-open a{color:var(--accent-text)}
-@media (prefers-reduced-motion:no-preference){.db-pair{transition:background-color 150ms ease,box-shadow 150ms ease}.db-pair .db-activity strong,.db-pair .db-expand,.db-pair .db-time,.db-pair .db-meta,.db-pair.is-open button{transition:color 0s 80ms}}
+/* The card background and every line of text change in the same frame.
+   A fade through gray drops dark text below 4.5:1 before light text clears 4.5:1.
+   Specificity stays above the global button color transition. */
+@media (prefers-reduced-motion:no-preference){
+  .db-root .db-daycard .db-pair{transition:background-color 0s,box-shadow 150ms ease}
+  .db-root .db-daycard .db-pair .db-activity strong,
+  .db-root .db-daycard .db-pair button.db-expand:not(:disabled):not([role=menuitem]),
+  .db-root .db-daycard .db-pair button.db-time:not(:disabled):not([role=menuitem]),
+  .db-root .db-daycard .db-pair .db-meta,
+  .db-root .db-daycard .db-pair .db-meta .db-place,
+  .db-root .db-daycard .db-pair .db-mini-lock,
+  .db-root .db-daycard .db-pair .db-lock,
+  .db-root .db-daycard .db-pair .transport-icon,
+  .db-root .db-daycard .db-pair .kind-icon,
+  .db-root .db-daycard .db-pair .db-side button:not(:disabled):not([role=menuitem]){transition:color 0s,background-color 0s,fill 0s,stroke 0s,transform 900ms var(--spring),box-shadow 300ms ease}
+}
 
 /* legacy plan view icons: line icons instead of emoji */
 .item::before{content:'';display:none}

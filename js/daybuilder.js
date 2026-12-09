@@ -1313,9 +1313,8 @@ function mount(root, ctx = {}) {
         const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
-            ${card(`${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}
-            <div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
-            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}</div>
+            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
+            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
@@ -1535,7 +1534,7 @@ function mount(root, ctx = {}) {
             openOwn();
         } else if (action === 'reset' || action === 'reset-cancel') {
             resetOpen = action === 'reset'; render();
-            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-add-own')+']')?.focus();
+            root.querySelector('[data-testid='+(resetOpen ? 'day-reset-confirm' : 'day-reset')+']')?.focus();
         } else if (action === 'reset-confirm') {
             const kept=current().items.filter(i=>i.locked || i.booked || i.fixedBooking);
             const suggested=buildSuggested(date);
