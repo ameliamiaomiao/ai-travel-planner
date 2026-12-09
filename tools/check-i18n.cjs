@@ -107,13 +107,20 @@ let englishStrings = 0;
 for (const file of files.filter(f => f.includes('/js/'))) {
   const text = fs.readFileSync(file, 'utf8');
   const covered = new Set();
-  for (const m of text.matchAll(/(?:\btx|\.phrase|\bt)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
+  for (const m of text.matchAll(/(?:\btx|\.phrase|\bt|\bbtn|\bheading|\bsubheading)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
   for (const m of text.matchAll(/(['"`])(?:\\.|(?!\1).)*\1/g)) {
     const body = m[0];
     if ((body.match(/[A-Za-z]{3,}/g) || []).length < 2 || /https?:|function |=>/.test(body)) continue;
     const inner = body.slice(1, -1);
-    if (covered.has(m.index) || phraseKeys.has(inner)) continue;
+    if (covered.has(m.index)) continue;
     englishStrings++;
+  }
+  for (const m of text.matchAll(/>([^<>{}\n]{3,90})</g)) {
+    const raw = m[1].trim();
+    if (!phraseKeys.has(raw)) continue;
+    if (text.includes("tx('" + raw.replace(/'/g, "\\'") + "'") || text.includes('tx("' + raw + '"')) continue;
+    console.error('phrase key sits in markup without tx()', path.basename(file) + ': ' + raw.slice(0, 80));
+    fail++;
   }
 }
 const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;

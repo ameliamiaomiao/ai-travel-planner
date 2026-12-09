@@ -721,7 +721,7 @@ function mount(root, ctx = {}) {
         return {ok: true, id: item.id};
     }
     function announce(message) {
-        live.textContent = message + (addedConflicts.length ? ' Heads-up: ' + addedConflicts.join('; ')  : '');
+        live.textContent = tx(message) + (addedConflicts.length ? ' ' + tx('Heads-up:') + ' ' + addedConflicts.map(tx).join('；')  : '');
         addedConflicts = [];
     }
     function save() {
@@ -821,9 +821,9 @@ function mount(root, ctx = {}) {
         return `${list[index].title}, position ${index + 1} of ${list.length}.`;
     }
     function lockButton(i, title, uid) {
-        if (fixedBooking(i)) return `<span class="db-lock-toggle db-fixed-lock" data-testid="db-lock"><span data-testid="db-locked-tag">${icons.lock}<small>Locked</small></span></span>`;
-        const label = i.locked ? 'Unlock time' : 'Lock ' + title;
-        return `<button type="button" class="db-lock-toggle" data-testid="db-lock" data-db-action="lock" aria-pressed="${!!i.locked}" aria-label="${esc(label)}" aria-describedby="db-title-${uid}" title="${esc(label + ' — ' + title)}">${icons[i.locked ? 'lock' : 'unlock']}${i.locked ? '<small>Locked</small>' : ''}</button>`;
+        if (fixedBooking(i)) return `<span class="db-lock-toggle db-fixed-lock" data-testid="db-lock"><span data-testid="db-locked-tag">${icons.lock}<small>${tx('Locked')}</small></span></span>`;
+        const label = i.locked ? tx('Unlock time') : tx('Lock') + ' ' + tx(title);
+        return `<button type="button" class="db-lock-toggle" data-testid="db-lock" data-db-action="lock" aria-pressed="${!!i.locked}" aria-label="${esc(label)}" aria-describedby="db-title-${uid}" title="${esc(label + ' — ' + tx(title))}">${icons[i.locked ? 'lock' : 'unlock']}${i.locked ? '<small>'+tx('Locked')+'</small>' : ''}</button>`;
     }
     function pair(i, tray, options = {}) {
         const on = options.date || date;
@@ -861,7 +861,7 @@ function mount(root, ctx = {}) {
         const classes = ['db-pair', yours && 'db-yours', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
             i.kind === 'prep' && 'db-prep', i.flex && 'db-free', detail && 'db-expandable', open && 'is-open',
             picked?.id === i.id && picked.zone === (tray ? 'tray' : 'day') && 'db-picked'].filter(Boolean).join(' ');
-        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>Needs a time</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
+        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>'+tx('Needs a time')+'</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
         const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
         const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
         const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
@@ -870,7 +870,7 @@ function mount(root, ctx = {}) {
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
         const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
         const availableActions = actions;
-        const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>Remove from day</span></button>'):'';
+        const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>'+tx('Remove from day')+'</span></button>'):'';
         const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+tx('Add it again')).replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+tx('Move to another day'))).replace(/<button /g, '<button role="menuitem" ');
         const hasMenu = !yours && !tray && !print && (i.custom || i.kind !== 'prep');
         const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="${esc(tx('More actions for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
@@ -885,7 +885,8 @@ function mount(root, ctx = {}) {
             ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}><strong title="${esc(viewTitle)}">${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
             : `<strong id="db-title-${uid}" title="${esc(viewTitle)}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}>${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
         const compact=(a,b)=>{if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.timeRange(a,b);const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
-        const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${canEditTime ? 'Edit time: ' : ''}${esc(i.flight ? cardFlightTime || i.textTime : i.textTime || clock(i.start) + ' to ' + clock(i.end) + (showArrivalEstimate ? ' estimated arrival' : ''))}">${i.flight||i.flightDirection ? (flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(i.textTime) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> est.</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
+        const timeSpoken = i.textTime ? tx(i.textTime) : (zhClock ? timeShown(i.start) + '–' + timeShown(i.end) : clock(i.start) + ' to ' + clock(i.end));
+        const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${esc((canEditTime ? (zhClock ? tx('Edit time') + ' ' : 'Edit time: ') : '') + (i.flight ? tx(cardFlightTime || i.textTime || title) : timeSpoken + (showArrivalEstimate ? ' ' + (zhClock ? tx('estimated arrival') : 'estimated arrival') : '')))}">${i.flight||i.flightDirection ? tx(flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(tx(i.textTime)) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> '+tx('est.')+'</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
         const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="${esc(tx('Details for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
         const hasPhoto = !tray && !transport && ctx.photoFor && ctx.photoFor(src);
         const kindPaths = {meal:'M4 10h16M6 10v8a2 2 0 002 2h8a2 2 0 002-2v-8M8 10V6m8 4V6', shop:'M4 9l2-5h12l2 5M4 9h16v11H4zM9 20v-6h6v6', rest:'M4 15c2-5 14-5 16 0M8 15v3m8-3v3M8 8h.01M16 8h.01', activity:'M4 17l5-9 4 5 3-4 4 8'};
@@ -897,12 +898,12 @@ function mount(root, ctx = {}) {
         return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${i.custom || i.userEdited ? ' data-user-content' : ''}${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(viewTitle + '. ' + tx(lockedLabel)) + '"' : ''}>
             ${media}
             <div class="db-activity" data-testid="db-activity">
-                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
+                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="${tx('Flight time')}" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
 
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
                 ${tray ? controls : ''}
-                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(i.overlapNote)}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(note)+'">'+esc(note)+'</span> · <button data-flight-conflict-edit>Edit</button>':'Heads-up: '+esc(note)}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">DAN guidance</a>` : ''}</p>`).join('')}
+                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(i.overlapNote)}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(tx(note))+'">'+esc(tx(note))+'</span> · <button data-flight-conflict-edit>'+tx('Edit')+'</button>':tx('Heads-up:')+' '+esc(tx(note))}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">${tx('DAN guidance')}</a>` : ''}</p>`).join('')}
             </div>
             ${tray ? '' : (controls || plus ? `<div class="db-side">${controls}${plus}</div>` : '')}
             ${menu}
@@ -928,7 +929,7 @@ function mount(root, ctx = {}) {
         const cloud=window.goNowAccount;if(!cloud?.group||cloud.owner())return false;
         if(action==='time'){
             const dialog=document.createElement('dialog');dialog.dataset.testid='group-time-suggestion';
-            dialog.innerHTML='<form><label>Time<input type="time" required name="time"></label><button>Send suggestion</button><button type="button" data-close>Cancel</button></form>';
+            dialog.innerHTML='<form><label>Time<input type="time" required name="time"></label><button>Send suggestion</button><button type="button" data-close>'+tx('Cancel')+'</button></form>';
             document.body.append(dialog);dialog.showModal();dialog.oncancel=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>dialog.remove();
             dialog.querySelector('form').onsubmit=e=>{e.preventDefault();cloud.change(item.id,{time:clock(toTime(dialog.querySelector('input').value)),title:item.title});dialog.remove();};
         }else cloud.change(item.id,{action,title:item.title,...extra});
@@ -1028,7 +1029,7 @@ function mount(root, ctx = {}) {
         const dialog=document.createElement('dialog');
         dialog.dataset.testid='move-conflict'; dialog.setAttribute('role','alertdialog');
         dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','conflict-title');
-        dialog.innerHTML='<h2 id="conflict-title">This time overlaps</h2><ul>'+hits.map(i=>'<li>'+esc(i.title)+' · '+range(i.start,i.end)+'</li>').join('')+'</ul>'+hits.map(i=>'<button type="button" data-testid="conflict-replace" data-id="'+esc(i.id)+'" '+(i.locked?'disabled':'')+'>Replace '+esc(i.title)+'</button>'+(i.locked?'<p>Locked reservation — unlock it first to replace.</p>':'')).join('')+'<button type="button" data-testid="conflict-shift">Shift it later</button><button type="button" data-testid="conflict-keep">Keep both</button><button type="button" data-cancel>Cancel</button><p role="status"></p>';
+        dialog.innerHTML='<h2 id="conflict-title">'+tx('This time overlaps')+'</h2><ul>'+hits.map(i=>'<li>'+esc(tx(i.title))+' · '+range(i.start,i.end)+'</li>').join('')+'</ul>'+hits.map(i=>'<button type="button" data-testid="conflict-replace" data-id="'+esc(i.id)+'" '+(i.locked?'disabled':'')+'>'+tx('Replace')+' '+esc(tx(i.title))+'</button>'+(i.locked?'<p>'+tx('Locked reservation — unlock it first to replace.')+'</p>':'')).join('')+'<button type="button" data-testid="conflict-shift">'+tx('Shift it later')+'</button><button type="button" data-testid="conflict-keep">'+tx('Keep both')+'</button><button type="button" data-cancel>'+tx('Cancel')+'</button><p role="status"></p>';
         const opener=document.activeElement;
         root.append(dialog);dialog.showModal();
         const close=()=>{dialog.close();dialog.remove();opener?.focus();};
@@ -1074,7 +1075,7 @@ function mount(root, ctx = {}) {
         const title = tx(mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule');
         const explanation = tx(mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '');
         dialog.setAttribute('aria-labelledby', 'db-transfer-title');
-        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>Target date<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
+        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>${tx('Target date')}<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-cancel]').onclick = () => dialog.remove();
         dialog.querySelector('form').onsubmit = e => {
@@ -1341,7 +1342,7 @@ function mount(root, ctx = {}) {
         const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${tx(ctx.dayHead ? 'Your days' : 'Build your day')}</h2><span class="db-summary" data-testid="db-summary">${tx(summary)}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="${esc(tx('Oahu day'))}">${chips}</div>
-            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
+            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
             <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
@@ -1356,7 +1357,7 @@ function mount(root, ctx = {}) {
         if (ctx.afterRender) ctx.afterRender(content, date);
         const pending=d.unscheduled;
         if(pending.length && !ctx.shared && typeof content.querySelector === 'function') {
-            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>Needs a time</h3></section>');
+            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>'+tx('Needs a time')+'</h3></section>');
             // Only untimed items get scheduling controls; the day has no ideas chest.
             const tray=document.createElement('div');tray.className='db-tray';tray.dataset.testid='db-tray';tray.innerHTML=pending.map(i=>pair(i,true)).join('');
             content.querySelector('[data-testid=needs-time]').append(tray);
@@ -1617,7 +1618,7 @@ function mount(root, ctx = {}) {
         const a={...(ctx.flightAnswers||{})};window.GoNowFlights.migrate(a);
         // Keep the curated sample's times until the traveler edits them.
         if(!a.flightsStep&&sourcePlan().id==='oahu-demo-2026-11'){a.arrivalTime ||= '17:30';a.returnTime ||= flightTime||'';}
-        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>Edit flights</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>Save flights</button><button data-close-flights>Cancel</button>';document.body.append(sheet);
+        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>Edit flights</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>Save flights</button><button data-close-flights>'+tx('Cancel')+'</button>';document.body.append(sheet);
         const close=()=>{sheet.close();sheet.remove();root.querySelector('[data-testid=edit-flight]')?.focus();};
         sheet.querySelector('[data-close-flights]').onclick=close;sheet.oncancel=e=>{e.preventDefault();close();};
         sheet.querySelector('[data-save-flights]').onclick=()=>{

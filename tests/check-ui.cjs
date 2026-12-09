@@ -239,7 +239,7 @@ assert(!node('view').innerHTML.includes('rank-badge'));
   assert(!node('view').innerHTML.includes('curated-notice'));
   const html=node('view').innerHTML;
   assert(api.state.plan.id.startsWith('template-oahu'));
-  for(const text of ['Check the menu','Staying: My Hotel','Museum visit','You requested this','Jan 1–5, 2027','Day 1 · Fri, Jan 1']) assert(html.includes(text),text);
+  for(const text of ['Check the menu','Staying:','My Hotel','Museum visit','You requested this','Jan 1–5, 2027','Day 1 · Fri, Jan 1']) assert(html.includes(text),text);
   assert(!html.includes('banner-photo')); // Explicit Oahu templates suppress the curated photo.
   assert.equal(api.state.plan.days[1].items.filter(i=>['rest','activity'].includes(i.kind)&&!i.requested).length,2);
   assert(html.includes('data-testid="diet-tag"'));

@@ -259,7 +259,7 @@
     var btn = document.querySelector('[data-testid=lang-toggle]');
     if (!btn) return;
     btn.innerHTML = '<span lang="zh-Hans"' + (lang === 'zh-Hans' ? ' class="is-current"' : '') + '>中</span> / <span lang="en"' + (lang === 'en' ? ' class="is-current"' : '') + '>EN</span>';
-    btn.setAttribute('aria-label', '切换语言 / Switch language');
+    btn.setAttribute('aria-label', lang === 'zh-Hans' ? '切换语言' : 'Switch language');
   }
   function mountToggle() {
     if (typeof document === 'undefined') return;
