@@ -574,7 +574,7 @@
         on('local-city',function(e){state.answers.localCity=e.target.value;save();},'input');
         setupVoice('local-city','local-');
         view.querySelectorAll('input[name=local-length]').forEach(function(el){el.onchange=function(){state.answers.localLength=el.value;save();};});
-        on('local-start',function(){if(!state.answers.localCity.trim()){get('local-city-error').textContent=tx('Please enter your city.');get('local-city').focus();return;}go('style');});
+        on('local-start',function(){var cityError=document.getElementById('local-city-error');if(!state.answers.localCity.trim()){if(cityError)cityError.textContent=tx('Please enter your city.');var cityField=get('local-city');if(cityField)cityField.focus();return;}go('style');});
     }
     function localPlan(){
         var plan=window.GoNowLocal.generate(state.answers,window.CATALOG);
