@@ -96,6 +96,11 @@ async function ask(kind,prompt,schema){
 
 // ---------- 1. AI plan from picks ----------
 // input: {destination,start,end,pace,capacity,arrival,leave,feel:{date:'Low'|'Steady'|'High'},weather:{date:line},picks:[...]}
+function outputLine(lang){
+ const tag=lang||(root.GoNowI18n&&root.GoNowI18n.lang)||'en';
+ const zh=tag==='zh-Hans'||tag==='zh-CN';
+ return 'Output language for "note" and "say": '+(zh?'Simplified Chinese':'English')+'. Keep ids, dates, times and JSON keys unchanged. Keep place names in their original form. Max '+(zh?'40 Chinese characters':'80 characters')+'. No emoji.';
+}
 function planPrompt(input){
  return ['You arrange a traveler\'s picks into a day-by-day plan for GoNow, a wellness travel planner. Return JSON only.',
   'Rules:',
@@ -108,7 +113,8 @@ function planPrompt(input){
   '- Feel per day: Low = fewer, gentler stops and a later start. High = active stops in the morning.',
   '- Weather: outdoor and water picks go on drier days, in the morning when rain is likely.',
   '- Keep stops in the same area on the same day and leave travel time between them.',
-  '- note: one short sentence (max 80 characters) on how you arranged the days. No emoji.',
+  '- note: one short sentence on how you arranged the days. No emoji.',
+  outputLine(input&&input.lang),
   'Trip: '+JSON.stringify({destination:input.destination,dates:input.dates,feel:input.feel,weather:input.weather}),
   'Picks: '+JSON.stringify(input.picks)].join('\n');
 }
@@ -117,7 +123,10 @@ function readPlan(raw,input){
  (raw&&Array.isArray(raw.days)?raw.days:[]).forEach(d=>{if(!d||!dates.has(d.date)||!Array.isArray(d.stops))return;d.stops.forEach(s=>{const t=toMin(s&&s.time);if(!s||!ids.has(s.id)||seen.has(s.id)||t===null||t<360||t>1320)return;seen.add(s.id);stops.push({id:s.id,date:d.date,start:Math.round(t/5)*5});});});
  stops.sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start);
  if(!stops.length)throw Object.assign(Error('AI plan had no usable stops'),{kind:'blocked'});
- return {stops,note:short(raw.note||'',90)};
+ const zh=root.GoNowI18n&&root.GoNowI18n.lang==='zh-Hans';
+ let note=short(raw.note||'',zh?40:90);
+ if(note&&root.GoNowI18n&&!root.GoNowI18n.noteOk(note))note=root.GoNowI18n.t('ai.say.done');
+ return {stops,note};
 }
 async function planFromPicks(input){return readPlan(await ask('plan',planPrompt(input),PLAN_SCHEMA),input);}
 
@@ -153,7 +162,34 @@ function target(spec,dates){
  else for(const [re,t] of PARTS)if(re.test(s)){start=t;break;}
  return date||start!=null?{date,start}:null;
 }
+function zhFind(text,items){
+ const hits=(items||[]).map(i=>{const names=[i.titleZh,i.title].filter(Boolean);const n=names.find(name=>name&&text.includes(name));return n?{i,n}:null;}).filter(Boolean).sort((a,b)=>b.n.length-a.n.length);
+ return hits.length?hits[0].i:null;
+}
+function zhWhen(spec,dates){
+ let date=null,start=null,s=String(spec||'');
+ let m=s.match(/第\s*(\d{1,2})\s*天/);if(m&&dates[+m[1]-1])date=dates[+m[1]-1];
+ if(!date&&/最后一天|返程/.test(s))date=dates[dates.length-1];
+ if(!date&&/第一天|到达/.test(s))date=dates[0];
+ const wd={周日:0,周一:1,周二:2,周三:3,周四:4,周五:5,周六:6};
+ m=s.match(/周[日一二三四五六]/);if(!date&&m&&wd[m[0]]!=null)date=dates.find(d=>new Date(d+'T12:00:00Z').getUTCDay()===wd[m[0]])||date;
+ m=s.match(/(凌晨|上午|早上|中午|下午|晚上)\s*(\d{1,2})\s*(?:[:：点]\s*(\d{1,2}|半))?/);
+ if(m){let h=+m[2]%12;if(m[1]==='下午'||m[1]==='晚上')h+=12;if(m[1]==='中午')h=12;start=h*60+(m[3]==='半'?30:(+m[3]||0));}
+ else if(/下午/.test(s))start=15*60;else if(/上午|早上/.test(s))start=9*60;else if(/晚上/.test(s))start=19*60;
+ return date||start!=null?{date,start}:null;
+}
+function zhEdit(text,items,dates){
+ const raw=String(text||'').trim();
+ if(!/[\u3400-\u9fff]/.test(raw))return null;
+ const t=raw.replace(/[。！？\s]+$/,'');
+ let m=t.match(/^(?:请)?(?:删除|取消|去掉|移除)(.+)$/);
+ if(m){const i=zhFind(m[1],items);if(!i)return null;if(i.locked)return {locked:i};return [{type:'remove',id:i.id}];}
+ m=t.match(/^(?:把)?(.+?)(?:移到|挪到|改到|推迟到|提前到)(.+)$/);
+ if(m){const i=zhFind(m[1],items);const tg=zhWhen(m[2],dates);if(!i||!tg)return null;if(i.locked)return {locked:i};return [{type:'move',id:i.id,date:tg.date||i.date,start:tg.start!=null?tg.start:i.start}];}
+ return null;
+}
 function localEdit(text,items,dates){
+ const zh=zhEdit(text,items,dates);if(zh)return zh;
  const t=String(text||'').trim().toLowerCase().replace(/[.!?。！？]+$/,'').replace(/^(?:hey |ok |okay )?(?:please |can you |could you |let'?s |i want to |i'd like to )*/,'');
  const pick=phrase=>{const i=matchItem(phrase,items);if(i&&i.locked)return {locked:i};return i;};
  let m=t.match(/^(?:remove|delete|drop|skip|cancel|take out|take off)\s+(.+?)(?:\s+(?:from|off)\s+(?:the\s+)?(?:plan|day|schedule|list).*)?$/);
@@ -171,7 +207,8 @@ function editPrompt(text,items,dates){
  return ['A traveler using GoNow, a wellness travel planner, asked for a change to their plan. Turn it into changes. Return JSON only.',
   'Actions: move (set a new date and/or time "HH:MM", 24-hour) or remove (take the stop off its day; it waits in "Needs a time").',
   'Use only the ids listed. Never change stops marked locked. If the request is unclear, return no changes and use say to suggest how to phrase it.',
-  'say: one short line (max 80 characters) confirming the change, in the traveler\'s language. No emoji.',
+  'say: one short line confirming the change. No emoji.',
+  outputLine(root.GoNowI18n&&root.GoNowI18n.lang),
   'Days: '+JSON.stringify(dates.map((d,i)=>({date:d,label:'Day '+(i+1)+' '+weekday(d)}))),
   'Stops: '+JSON.stringify(items.map(i=>({id:i.id,title:i.title,date:i.date,time:i.start==null?'needs a time':hm(i.start),kind:i.kind,locked:!!i.locked}))),
   'Request: '+JSON.stringify(String(text).slice(0,300))].join('\n');
@@ -182,7 +219,10 @@ function readEdit(raw,items,dates){
   if(c.action==='remove'){ops.push({type:'remove',id:i.id});return;}
   if(c.action!=='move')return;const date=dates.includes(c.date)?c.date:i.date,t=toMin(c.time),start=t===null?i.start:Math.round(t/5)*5;
   if(start==null||start<360||start>1320||(date===i.date&&start===i.start))return;ops.push({type:'move',id:i.id,date,start});});
- return {ops,say:short(raw&&raw.say||'',90)};
+ const zh=root.GoNowI18n&&root.GoNowI18n.lang==='zh-Hans';
+ let say=short(raw&&raw.say||'',zh?40:90);
+ if(say&&root.GoNowI18n&&!root.GoNowI18n.noteOk(say))say=root.GoNowI18n.t('ai.say.done');
+ return {ops,say};
 }
 // Simple edits never need AI; anything else goes to AI when it is available.
 async function edit(text,items,dates){
