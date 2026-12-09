@@ -157,6 +157,12 @@
   var PATTERNS = [
     [/^Walk · (\d+) min$/, '步行 · $1 分钟'],
     [/^Uber · (\d+) min$/, 'Uber · $1 分钟'],
+    [/^Drive · (\d+) min$/, '开车 · $1 分钟'],
+    [/^Drive ~(\d+) min$/, '开车大约 $1 分钟'],
+    [/^Uber ~(\d+) min$/, 'Uber 大约 $1 分钟'],
+    [/^Walk ~(\d+) min$/, '步行大约 $1 分钟'],
+    [/^Shuttle ~(\d+) min$/, '班车大约 $1 分钟'],
+    [/^Bus ~(\d+) min$/, '公交大约 $1 分钟'],
     [/^Shuttle · (\d+) min$/, '班车 · $1 分钟'],
     [/^Bus · (\d+) min$/, '公交 · $1 分钟'],
     [/^Day (\d+)$/, '第 $1 天'],
@@ -210,6 +216,11 @@
     if (Object.prototype.hasOwnProperty.call(bag, trimmed)) return bag[trimmed];
     for (var p = 0; p < PATTERNS.length; p++) {
       if (PATTERNS[p][0].test(trimmed)) return trimmed.replace(PATTERNS[p][0], PATTERNS[p][1]);
+    }
+    var meal = trimmed.match(/^(Breakfast|Lunch|Dinner) near your hotel — local café \(pick at booking\)(?: · (.+))?$/);
+    if (meal) {
+      var mealBase = {Breakfast: '酒店附近的早餐——订的时候再选一家本地咖啡馆', Lunch: '酒店附近的午餐——订的时候再选一家本地咖啡馆', Dinner: '酒店附近的晚餐——订的时候再选一家本地咖啡馆'}[meal[1]];
+      return meal[2] ? mealBase + ' · ' + meal[2].split(/, /).map(function(part) { return phrase(part); }).join('、') : mealBase;
     }
     return s;
   }

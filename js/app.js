@@ -95,8 +95,9 @@
     function announce(msg) {
         var live=document.getElementById('live');
         if(!live)return;
+        var text=tx(msg);
         live.textContent='';
-        setTimeout(function(){ live.textContent=msg; }, 30);
+        setTimeout(function(){ live.textContent=text; }, 30);
     }
     function money(n) {
         if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.money(n);
@@ -109,7 +110,7 @@
     function creditHTML(credit) {
         if(!credit) return '';
         var source=credit.source||'Pexels';
-        return '<span class="image-label" data-user-content>'+icon('info')+' Photo: <a href="'+esc(safeHref(credit.photoUrl))+'" target="_blank" rel="noopener">'+esc(credit.photographer)+'</a> / '+esc(source)+'</span>';
+        return '<span class="image-label">'+icon('info')+' '+tx('Photo:')+' <span data-user-content><a href="'+esc(safeHref(credit.photoUrl))+'" target="_blank" rel="noopener">'+esc(credit.photographer)+'</a></span> / '+esc(source)+'</span>';
     }
     function photo(src, alt, cls, caption) {
         if(window.GoNowPlaceSource&&GoNowPlaceSource.photoSrc)src=GoNowPlaceSource.photoSrc(src);
@@ -118,7 +119,7 @@
         var credit=window.PHOTO_CREDITS.find(function(c) {
             return c.id===id;
         });
-        return'<div class="photo '+(cls||'')+'"><img src="'+esc(src)+'" '+(eager?'loading="eager" fetchpriority="high"':'loading="lazy"')+' alt="'+esc(credit?credit.alt:alt)+'">'+creditHTML(credit)+(caption||'')+'</div>';
+        return'<div class="photo '+(cls||'')+'"><img src="'+esc(src)+'" '+(eager?'loading="eager" fetchpriority="high"':'loading="lazy"')+' alt="'+esc(tx(credit?credit.alt:alt))+'">'+creditHTML(credit)+(caption||'')+'</div>';
     }
     function creditsScreen() {
         view.innerHTML='<div class="shell">'+heading('Photo credits', 'Any-city picks use Google Places photos (credited to each photographer), destination photos are from Pexels, and built-in activities use Wikimedia Commons.')+btn('← Back', 'credits-back', 'outline')+'<div class="credits-grid">'+window.PHOTO_CREDITS.map(function(c) {
@@ -140,7 +141,7 @@
         var image=dest.id==='custom'?'images/hero.jpg':'images/'+dest.id+'.jpg';
         var visual=state.answers.templateOahu&&dest.id==='oahu'?'':photo(image, p.title, 'banner-photo');
         if(visual){ var bid=image.split('/').pop().replace('.jpg',''); var bc=window.PHOTO_CREDITS.find(function(c){return c.id===bid;}); visual+='<div class="banner-credit">'+creditHTML(bc)+'</div>'; }
-        return'<header class="plan-header">'+visual+'<div class="plan-title">'+(tripConfirmed(currentTrip())?'<div class="eyebrow">YOUR NEXT CHAPTER, ALL PLANNED</div>':'')+'<div class="plan-heading-row">'+heading(esc(tx(p.title)), '')+shareMenuHTML()+'</div><p class="muted plan-meta" data-testid="plan-meta">'+esc(p.meta)+(state.shared?'':' <button type="button" class="text-link" data-testid="trip-length">'+tx('Change dates')+'</button>')+'</p><form class="trip-length-form" data-testid="trip-length-form" hidden><label>'+tx('Start')+'<input type="date" name="start" value="'+esc(state.answers.start||p.start||'')+'" required></label><label>'+tx('End')+'<input type="date" name="end" value="'+esc(state.answers.end||p.end||'')+'" required></label><button class="outline" data-testid="trip-length-save">'+tx('Save')+'</button></form>'+stayLine(p)+'<small class="local-times" data-testid="time-diff">'+esc(timeDiffLine())+'</small>'+(flightEstimateLine()?'<small class="local-times" data-testid="flight-estimate">'+esc(flightEstimateLine())+'</small>':'')+originAsk()+hotelForm()+'<div class="draft-confirm-row plan-actions">'+planPrimaryHTML()+'</div>'+planLinksHTML()+'</div></header>';
+        return'<header class="plan-header">'+visual+'<div class="plan-title">'+(tripConfirmed(currentTrip())?'<div class="eyebrow">'+tx('YOUR NEXT CHAPTER, ALL PLANNED')+'</div>':'')+'<div class="plan-heading-row">'+heading(esc(tx(p.title)), '')+shareMenuHTML()+'</div><p class="muted plan-meta" data-testid="plan-meta">'+esc(p.meta)+(state.shared?'':' <button type="button" class="text-link" data-testid="trip-length">'+tx('Change dates')+'</button>')+'</p><form class="trip-length-form" data-testid="trip-length-form" hidden><label>'+tx('Start')+'<input type="date" name="start" value="'+esc(state.answers.start||p.start||'')+'" required></label><label>'+tx('End')+'<input type="date" name="end" value="'+esc(state.answers.end||p.end||'')+'" required></label><button class="outline" data-testid="trip-length-save">'+tx('Save')+'</button></form>'+stayLine(p)+'<small class="local-times" data-testid="time-diff">'+esc(timeDiffLine())+'</small>'+(flightEstimateLine()?'<small class="local-times" data-testid="flight-estimate">'+esc(flightEstimateLine())+'</small>':'')+originAsk()+hotelForm()+'<div class="draft-confirm-row plan-actions">'+planPrimaryHTML()+'</div>'+planLinksHTML()+'</div></header>';
     }
     function shareMenuHTML() {
         return '<div class="share-controls"><button type="button" data-testid="share-menu-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="plan-share-menu"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>'+tx('Share')+'</button><div id="plan-share-menu" data-testid="share-menu" role="menu" aria-label="'+tx('Share')+'" hidden>'+[['Print / Save as PDF','print-plan'],['Copy as text','copy'],['Share link','share-link'],['Download calendar','download-ics'],['Invite friends','invite-friends']].map(function(item){var wrapper=item[1]==='print-plan'?'print':item[1]==='share-link'?'share':'';return (wrapper?'<span data-testid="'+wrapper+'">':'')+btn(tx(item[0]),item[1],'','role="menuitem" tabindex="-1"')+(wrapper?'</span>':'');}).join('')+'</div></div>';
@@ -274,7 +275,7 @@
     function toast(msg, undo) {
         clearTimeout(toastTimer);
         undoPending=!!undo;
-        toastEl.innerHTML=esc(msg)+(undo?' <button data-testid="undo" style="color:white;text-decoration:underline">Undo</button>':'');
+        toastEl.innerHTML=esc(tx(msg))+(undo?' <button data-testid="undo" style="color:white;text-decoration:underline">'+tx('Undo')+'</button>':'');
         toastEl.setAttribute('data-testid','toast');
         toastEl.classList.toggle('plan-ready',msg==='Your plan is ready.');
         var ms=undo?8000:msg==='Your plan is ready.'?2500:3000;
@@ -299,7 +300,8 @@
     }
     function showModal(title, body, buttons) {
         var previous=document.activeElement;
-        dialog.innerHTML='<h2 id="dialog-title">'+title+'</h2><p>'+body+'</p><div class="row">'+buttons.map(function(b, i) {
+        var shownTitle=typeof title==='string'&&title.indexOf('<')<0?tx(title):title, shownBody=typeof body==='string'&&body.indexOf('<')<0?tx(body):body;
+        dialog.innerHTML='<h2 id="dialog-title">'+shownTitle+'</h2><p>'+shownBody+'</p><div class="row">'+buttons.map(function(b, i) {
             return btn(b.text, 'modal-'+i, i===0?'primary':'outline');
         }).join('')+'</div>';
         dialog.onclose=function(){ if(previous&&previous.isConnected&&document.activeElement===document.body)previous.focus(); };
@@ -356,7 +358,7 @@
         var a=state.answers;
         if(state.fromHome)a.destination=window.GoNowPlaces.normalize(a.destination).name;
         var combinedMode=!state.fromHome||window.GoNowPlaces.isJunk(a.destination);
-        view.innerHTML='<div class="shell"><div class="start-grid"><section class="intro"><div class="eyebrow">MOVE YOUR WAY.</div>'+heading('Come home better than you left.', 'Beautifully planned days that make room for movement, calm and sleep.')+'<div class="form-stack"><div>'+'<label class="field-label" for="to">'+tx('Where do you want to go?')+'</label><label class="destination-label"><input id="to" data-testid="start-to" placeholder="City, region or country" value="'+esc(a.destination)+'"></label><div class="error" id="dest-error" role="alert"></div>'+'</div><div><label class="'+(combinedMode?'field-label':'sr-only')+'" data-topic="origin" for="from">'+(combinedMode?'Flying from':'Where are you flying from?')+'</label><input id="from" data-testid="start-from" placeholder="City or airport code" value="'+esc(a.origin)+'" autocomplete="off"><small>We use this to estimate flights.</small><div class="error" id="origin-error" role="alert"></div></div>'+btn('Next <span aria-hidden="true">↗</span>', 'start-next', 'primary full')+'</div><div class="demo"><div class="eyebrow">A LITTLE INSPIRATION</div><strong>'+tx('Try the demo: Oahu, Nov 25–29')+'</strong><p>'+tx('Couple aged 18 & 19 · The Kahala Hotel & Resort')+'</p>'+btn('Open the Oahu sample ↗', 'demo-oahu', 'outline full')+'</div><p class="footer-note">'+tx('Free to use. Your answers stay on this device until you save.')+'</p></section>'+photo('images/hero.jpg', 'A sunlit island coastline, an invitation to slow down', 'hero-photo', '<div class="photo-caption"><span class="eyebrow" style="color:white">YOUR NEXT CHAPTER</span><strong>Somewhere feels like you.</strong><span>We’ll help you find it.</span></div>')+'</div><div class="start-footer"><span>'+icon('style')+' Made for your kind of travel</span><span>Thoughtful plans, down to the little things</span><span>Always yours to change</span></div></div>';
+        view.innerHTML='<div class="shell"><div class="start-grid"><section class="intro"><div class="eyebrow">MOVE YOUR WAY.</div>'+heading('Come home better than you left.', 'Beautifully planned days that make room for movement, calm and sleep.')+'<div class="form-stack"><div>'+'<label class="field-label" for="to">'+tx('Where do you want to go?')+'</label><label class="destination-label"><input id="to" data-testid="start-to" placeholder="'+esc(tx('City, region or country'))+'" value="'+esc(a.destination)+'"></label><div class="error" id="dest-error" role="alert"></div>'+'</div><div><label class="'+(combinedMode?'field-label':'sr-only')+'" data-topic="origin" for="from">'+(combinedMode?tx('Flying from'):tx('Where are you flying from?'))+'</label><input id="from" data-testid="start-from" placeholder="'+esc(tx('City or airport code'))+'" value="'+esc(a.origin)+'" autocomplete="off"><small>'+tx('We use this to estimate flights.')+'</small><div class="error" id="origin-error" role="alert"></div></div>'+btn(tx('Next')+' <span aria-hidden="true">↗</span>', 'start-next', 'primary full')+'</div><div class="demo"><div class="eyebrow">A LITTLE INSPIRATION</div><strong>'+tx('Try the demo: Oahu, Nov 25–29')+'</strong><p>'+tx('Couple aged 18 & 19 · The Kahala Hotel & Resort')+'</p>'+btn('Open the Oahu sample ↗', 'demo-oahu', 'outline full')+'</div><p class="footer-note">'+tx('Free to use. Your answers stay on this device until you save.')+'</p></section>'+photo('images/hero.jpg', 'A sunlit island coastline, an invitation to slow down', 'hero-photo', '<div class="photo-caption"><span class="eyebrow" style="color:white">YOUR NEXT CHAPTER</span><strong>Somewhere feels like you.</strong><span>We’ll help you find it.</span></div>')+'</div><div class="start-footer"><span>'+icon('style')+' Made for your kind of travel</span><span>Thoughtful plans, down to the little things</span><span>Always yours to change</span></div></div>';
         var heroPhoto=view.querySelector('.hero-photo');if(heroPhoto)heroPhoto.remove();
         var startGrid=view.querySelector('.start-grid');if(startGrid)startGrid.classList.add('origin-question');
         var startEyebrow=view.querySelector('.intro .eyebrow');if(startEyebrow)startEyebrow.remove();
@@ -367,7 +369,7 @@
 
         bindWellness();
         if(get('start-to'))setupVoice('start-to','start-');
-        var destinationInput=get('start-to');if(destinationInput&&state.fromHome&&!window.GoNowPlaces.isJunk(a.destination)){var destBlock=destinationInput.closest('.form-stack>div');destBlock.innerHTML='<div class="origin-destination">Trip to '+esc(a.destination)+' · '+btn('Edit destination','edit-destination','text-button')+'</div><div id="dest-error" class="error" role="alert"></div>';on('edit-destination',function(){go('home');});}
+        var destinationInput=get('start-to');if(destinationInput&&state.fromHome&&!window.GoNowPlaces.isJunk(a.destination)){var destBlock=destinationInput.closest('.form-stack>div');destBlock.innerHTML='<div class="origin-destination">'+tx('Trip to')+' '+esc(tx(a.destination))+' · '+btn('Edit destination','edit-destination','text-button')+'</div><div id="dest-error" class="error" role="alert"></div>';on('edit-destination',function(){go('home');});}
         on('start-from', function(e) {
             a.origin=e.target.value;
             save();
@@ -572,11 +574,11 @@
         on('local-city',function(e){state.answers.localCity=e.target.value;save();},'input');
         setupVoice('local-city','local-');
         view.querySelectorAll('input[name=local-length]').forEach(function(el){el.onchange=function(){state.answers.localLength=el.value;save();};});
-        on('local-start',function(){if(!state.answers.localCity.trim()){get('local-city-error').textContent='Please enter your city.';get('local-city').focus();return;}go('style');});
+        on('local-start',function(){if(!state.answers.localCity.trim()){get('local-city-error').textContent=tx('Please enter your city.');get('local-city').focus();return;}go('style');});
     }
     function localPlan(){
         var plan=window.GoNowLocal.generate(state.answers,window.CATALOG);
-        view.innerHTML='<section class="shell local-plan" data-testid="local-plan">'+heading('A little time for yourself.',esc(tx(plan.city)))+(plan.comingSoon?'<p data-testid="local-coming-soon">'+tx('Local plans for')+' '+esc(tx(plan.city))+' '+tx("are coming soon. Here's a starter day")+'</p>': '<p>'+tx('Ideas from our Oahu catalog. Check access and opening hours before you go.')+'</p>')+plan.days.map(function(day){return '<section>'+(plan.days.length===1?'':'<h2>'+tx('Day')+' '+day.day+'</h2>')+day.blocks.map(function(b){return '<article class="card" data-testid="local-block"><time>'+esc(b.time)+'</time><h3>'+esc(tx(b.title))+'</h3><p>'+esc(tx(b.note))+'</p>'+(b.kind==='meal'?dietTag(b):'')+(b.source==='catalog'?'<small data-testid="local-source">'+tx('From GoNow’s Oahu guide')+'</small>':'')+'</article>';}).join('')+'</section>';}).join('')+btn('Change plan','local-change','outline')+'</section>';
+        view.innerHTML='<section class="shell local-plan" data-testid="local-plan">'+heading('A little time for yourself.',esc(tx(plan.city)))+(plan.comingSoon?'<p data-testid="local-coming-soon">'+tx('Local plans for')+' '+esc(tx(plan.city))+' '+tx("are coming soon. Here's a starter day")+'</p>': '<p>'+tx('Ideas from our Oahu catalog. Check access and opening hours before you go.')+'</p>')+plan.days.map(function(day){return '<section>'+(plan.days.length===1?'':'<h2>'+tx('Day')+' '+day.day+'</h2>')+day.blocks.map(function(b){return '<article class="card" data-testid="local-block"><time>'+esc((function(t){var m=String(t).match(/^(\d{1,2}):(\d{2}) (AM|PM)$/);if(!(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'&&m))return t;var h=Number(m[1])%12;if(m[3]==='PM')h+=12;return window.GoNowI18n.time(h*60+Number(m[2]));})(b.time))+'</time><h3>'+esc(tx(b.title))+'</h3><p>'+esc(tx(b.note))+'</p>'+(b.kind==='meal'?dietTag(b):'')+(b.source==='catalog'?'<small data-testid="local-source">'+tx('From GoNow’s Oahu guide')+'</small>':'')+'</article>';}).join('')+'</section>';}).join('')+btn('Change plan','local-change','outline')+'</section>';
         on('local-change',function(){go('home');});
     }
     var newTripFlow=false;
@@ -1044,7 +1046,7 @@
                 content+='<label>'+tx('Month')+'<select data-testid="month"><option value=""'+(!Number(a.month)?' selected':'')+'>'+tx('Choose a month')+'</option>'+Array.from( {
                     length:12
                 }, function(_, i) {
-                    return'<option value="'+(i+1)+'" '+(Number(a.month)===i+1?'selected':'')+'>'+new Date(2026, i, 1).toLocaleString('en',  {
+                    return'<option value="'+(i+1)+'" '+(Number(a.month)===i+1?'selected':'')+'>'+new Date(2026, i, 1).toLocaleString(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'zh-CN':'en',  {
                         month:'long'
                     })+'</option>';
                 }).join('')+'</select></label><label>'+tx('Trip length (days)')+'<input data-testid="length" type="number" min="2" max="10" placeholder="2–10" value="'+(Number(a.length)>=2?esc(a.length):'')+'"></label>';
@@ -1067,7 +1069,7 @@
             content='<div class="two">'+Array.from( {
                 length:count
             }, function(_, i) {
-                return'<label>'+(a.who==='solo'?tx('Your age'):tx('Traveler')+' '+(i+1)+' '+tx('age'))+'<input type="number" min="0" max="110" data-testid="age-'+i+'" data-age="'+i+'" value="'+esc(a.ages[i]===undefined?'':a.ages[i])+'"></label>';
+                return'<label>'+(a.who==='solo'?tx('Your age'):(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'第 '+(i+1)+' 位的年龄':'Traveler '+(i+1)+"'s age"))+'<input type="number" min="0" max="110" data-testid="age-'+i+'" data-age="'+i+'" value="'+esc(a.ages[i]===undefined?'':a.ages[i])+'"></label>';
             }).join('')+'</div>';
         } else if(s==='style') {
             content='<div class="options style-options">'+window.GONOW_STYLES.map(function(r) {
@@ -1113,8 +1115,8 @@
                         a.styles=values.slice(1).concat(el.value);
                         var drop=view.querySelector('input[name="styles"][value="'+dropped+'"]');
                         if(drop){drop.checked=false;drop.closest('.option').classList.remove('stamped');}
-                        var label=function(v){ var o=view.querySelector('[data-testid="opt-'+v+'"] strong'); return o?o.textContent.replace(/^[^A-Za-z]+/,''):v; };
-                        var msg='Swapped '+label(dropped)+' for '+label(el.value)+'. You can pick two.';
+                        var label=function(v){ var o=view.querySelector('[data-testid="opt-'+v+'"] strong'); return o?o.textContent.trim():v; };
+                        var msg=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?('已把'+label(dropped)+'换成'+label(el.value)+'。最多选两个。'):('Swapped '+label(dropped)+' for '+label(el.value)+'. You can pick two.');
                         document.getElementById('style-limit').textContent=msg;
                         save();
                         updateContinue();
@@ -1140,7 +1142,7 @@
                         var again=view.querySelector('input[name="'+key+'"][value="'+el.value+'"]');
                         if(again)again.focus({preventScroll:true});
                         if(key==='who'&&el.value!=='solo')requestAnimationFrame(function(){var track=view.querySelector('[data-testid=track-choice]');if(track)track.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.classList.contains('reduce-motion')?'auto':'smooth'});});
-                        if(key!=='track')announce(key==='who'?'Travel group: '+el.value+'.':'Budget selected.');
+                        if(key!=='track')announce(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?(key==='who'?'同行的人已选好。':'已选择预算。'):(key==='who'?'Travel group: '+el.value+'.':'Budget selected.'));
                         return;
                     }
                 }
@@ -1179,8 +1181,8 @@
                 a[k]=e.target.value;
                 save();
                 var error=document.getElementById('date-error');
-                error.textContent=a.start&&a.end&&a.end<=a.start?'End date must be after your start date.':a.start&&a.start<new Date().toLocaleDateString('en-CA')?'Pick dates in the future.':'';
-                document.getElementById('date-summary').textContent=a.start&&a.end&&a.end>a.start?Engine.tripDays(a)+' days · '+(Engine.tripDays(a)-1)+' nights':'';
+                error.textContent=a.start&&a.end&&a.end<=a.start?tx('End date must be after your start date.'):a.start&&a.start<new Date().toLocaleDateString('en-CA')?tx('Pick dates in the future.'):'';
+                document.getElementById('date-summary').textContent=a.start&&a.end&&a.end>a.start?(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?Engine.tripDays(a)+' 天 · '+(Engine.tripDays(a)-1)+' 晚':Engine.tripDays(a)+' days · '+(Engine.tripDays(a)-1)+' nights'):'';
                 updateContinue();
             }, 'input');
         });
@@ -1331,7 +1333,7 @@
         on('trip-prep-button',function(){go('prep');});
     }
     function fork() {
-        view.innerHTML='<section class="question"><div class="eyebrow">A PLAN THAT FEELS LIKE YOU</div>'+heading('Want it more personal?', 'How detailed should we go? You can always refine later.')+'<div class="card"><span class="badge">ABOUT 1 MINUTE</span><h2>Yes, answer 3 more</h2><p>Food, sleep and must-dos.</p>'+btn('Ask me →', 'fork-yes', 'primary full')+'</div><div class="card" style="margin-top:16px"><h2>No, pick places now</h2><p>Choose activities and food next.</p>'+btn('Pick places →', 'fork-no', 'outline full')+'</div><div class="qfooter">'+btn('← Back', 'fork-back', '')+'</div></section>';
+        view.innerHTML='<section class="question"><div class="eyebrow">'+tx('A PLAN THAT FEELS LIKE YOU')+'</div>'+heading('Want it more personal?', 'How detailed should we go? You can always refine later.')+'<div class="card"><span class="badge">'+tx('ABOUT 1 MINUTE')+'</span><h2>'+tx('Yes, answer 3 more')+'</h2><p>'+tx('Food, sleep and must-dos.')+'</p>'+btn('Ask me →', 'fork-yes', 'primary full')+'</div><div class="card" style="margin-top:16px"><h2>'+tx('No, pick places now')+'</h2><p>'+tx('Choose activities and food next.')+'</p>'+btn('Pick places →', 'fork-no', 'outline full')+'</div><div class="qfooter">'+btn('← Back', 'fork-back', '')+'</div></section>';
         on('fork-back', function() {
             go('style');
         });
@@ -1514,8 +1516,8 @@
         function done(){busy=false;apply.disabled=false;}
         function run(){
             if(busy||!window.DayBuilder||!input.isConnected)return;
-            var text=input.value.trim();if(!text){status.textContent='Try “Move the hike to the morning”';input.focus();return;}
-            busy=true;apply.disabled=true;status.textContent='Working on it…';
+            var text=input.value.trim();if(!text){status.textContent=tx('Try “Move the hike to the morning”');input.focus();return;}
+            busy=true;apply.disabled=true;status.textContent=tx('Working on it…');
             var items=DayBuilder.editableItems(),dates=state.plan.days.map(function(d){return d.date;});
             GoNowAI.edit(text,items,dates).then(function(r){
                 if(!r.ops.length){status.textContent=tx(r.say)||tx('Couldn’t match that · name a stop and a time');return;}
@@ -1574,12 +1576,12 @@
         view.innerHTML='<section class="shell pick-screen" data-testid="'+state.screen+'"><h1>'+tx(food?'Pick restaurants':'Pick activities')+'</h1><div class="pick-chips">'+chips.map(function(c){return '<button data-pick-filter="'+c+'" aria-pressed="'+(pickFilter===c)+'">'+tx(c)+'</button>';}).join('')+'</div><label class="pick-search">'+tx('Search')+'<input type="search" data-testid="pick-search" value="'+esc(pickQuery)+'"></label><p class="muted">'+tx('Sample places for now')+'</p><div id="pick-results"></div><div class="pick-footer"><button data-testid="pick-back">'+tx('Back')+'</button><span id="pick-count" aria-live="polite"></span>'+btn(food?(editingPicks?'Update plan':'See my plan'):'Next: restaurants','pick-next','primary')+'</div></section>';
         function results(){
             var items=PickCatalog.filter(catalog[key],pickQuery,pickFilter,a),mixed=!!pickQuery||pickFilter!=='All';
-            function cards(list){return '<div class="pick-grid">'+list.map(function(i){var selected=a.picks[key].includes(i.id),locked=!!i.reservation||pickLocked(i.id);return '<article class="pick-card '+(selected?'picked':'')+'" data-testid="pick-card" data-pick-id="'+i.id+'"><button class="pick-toggle" data-pick-toggle="'+i.id+'" aria-pressed="'+selected+'" aria-label="'+esc(tx(i.name))+'" '+(locked?'aria-disabled="true"':'')+'><img src="'+i.photo+'" alt="'+esc(tx(i.name))+'"><span><strong>'+esc(tx(i.name))+'</strong><small>'+(locked&&food&&mixed&&i.section==='picks'?v2i('leaf',14)+'GoNow Pick':esc((function(){var zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';if(!zh)return food?i.cuisine+' · '+i.area+' · '+i.price:PickCatalog.duration(i.duration)+' · '+i.effort+' · '+i.price;var dur=i.duration<60?i.duration+' 分钟':(i.duration%60? (i.duration/60).toFixed(1):i.duration/60)+' 小时';var price=i.price==='Free'?'免费':(String(i.price).match(/\d+/)? '每人'+String(i.price).match(/\d+/)[0]+'美元':i.price);var effort={Easy:'轻松',Moderate:'适中',Active:'运动量大'}[i.effort]||tx(i.effort||'');return food?tx(i.cuisine)+' · '+tx(i.area)+' · '+price:dur+' · '+effort+' · '+price;})(),true))+'</small>'+(pickLocked(i.id)?'<small>'+tx('Locked')+'</small>':locked?'<small>'+v2i('lock',14)+'Booked '+new Date(i.reservation.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' '+DayBuilder.clock(Number(i.reservation.time.slice(0,2))*60+Number(i.reservation.time.slice(3)))+'</small>':!food&&PickCatalog.must(i,a)?'<small>'+tx('Must-do')+'</small>':food&&mixed&&i.section==='picks'?'<small>'+v2i('leaf',14)+'GoNow Pick</small>':'')+'</span><b aria-hidden="true">'+(selected?'✓':'')+'</b></button><button class="pick-info" data-pick-info="'+i.id+'" aria-label="'+tx('Details')+'：'+esc(tx(i.name))+'">ⓘ</button></article>';}).join('')+'</div>';}
-            document.getElementById('pick-results').innerHTML=!items.length?'<p>'+tx('No matches · try another word')+'</p>':food&&!mixed?['popular','picks'].map(function(s){return '<h2>'+(s==='popular'?'Popular':'GoNow Picks')+'</h2>'+cards(items.filter(function(i){return i.section===s;}));}).join(''):cards(items);
+            function cards(list){return '<div class="pick-grid">'+list.map(function(i){var selected=a.picks[key].includes(i.id),locked=!!i.reservation||pickLocked(i.id);return '<article class="pick-card '+(selected?'picked':'')+'" data-testid="pick-card" data-pick-id="'+i.id+'"><button class="pick-toggle" data-pick-toggle="'+i.id+'" aria-pressed="'+selected+'" aria-label="'+esc(tx(i.name))+'" '+(locked?'aria-disabled="true"':'')+'><img src="'+i.photo+'" alt="'+esc(tx(i.name))+'"><span><strong>'+esc(tx(i.name))+'</strong><small>'+(locked&&food&&mixed&&i.section==='picks'?v2i('leaf',14)+tx('GoNow Pick'):esc((function(){var zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';if(!zh)return food?i.cuisine+' · '+i.area+' · '+i.price:PickCatalog.duration(i.duration)+' · '+i.effort+' · '+i.price;var dur=i.duration<60?i.duration+' 分钟':(i.duration%60? (i.duration/60).toFixed(1):i.duration/60)+' 小时';var price=i.price==='Free'?'免费':(String(i.price).match(/\d+/)? '每人'+String(i.price).match(/\d+/)[0]+'美元':i.price);var effort={Easy:'轻松',Moderate:'适中',Active:'运动量大'}[i.effort]||tx(i.effort||'');return food?tx(i.cuisine)+' · '+tx(i.area)+' · '+price:dur+' · '+effort+' · '+price;})(),true))+'</small>'+(pickLocked(i.id)?'<small>'+tx('Locked')+'</small>':locked?'<small>'+v2i('lock',14)+(function(){var mins=Number(i.reservation.time.slice(0,2))*60+Number(i.reservation.time.slice(3));if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return '已订 '+window.GoNowI18n.weekday(i.reservation.date)+' '+window.GoNowI18n.time(mins);return 'Booked '+new Date(i.reservation.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short'})+' '+DayBuilder.clock(mins);})()+'</small>':!food&&PickCatalog.must(i,a)?'<small>'+tx('Must-do')+'</small>':food&&mixed&&i.section==='picks'?'<small>'+v2i('leaf',14)+'GoNow Pick</small>':'')+'</span><b aria-hidden="true">'+(selected?'✓':'')+'</b></button><button class="pick-info" data-pick-info="'+i.id+'" aria-label="'+tx('Details')+(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'：':': ')+esc(tx(i.name))+'">ⓘ</button></article>';}).join('')+'</div>';}
+            document.getElementById('pick-results').innerHTML=!items.length?'<p>'+tx('No matches · try another word')+'</p>':food&&!mixed?['popular','picks'].map(function(s){return '<h2>'+(s==='popular'?tx('Popular'):tx('GoNow Picks'))+'</h2>'+cards(items.filter(function(i){return i.section===s;}));}).join(''):cards(items);
             var count=a.picks[key].length,total=catalog.activities.filter(function(i){return a.picks.activities.includes(i.id);}).reduce(function(s,i){return s+i.duration;},0);
             var daysNeeded=Math.max(1,Math.ceil(total/PickScheduler.capacity(a)));document.getElementById('pick-count').textContent=food?(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'已选 '+count:'Picked '+count):(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?(count?'已选 '+count+' · 大约 '+daysNeeded+' 天':'已选 0'):PickCatalog.count(count,total,PickScheduler.capacity(a)));
             view.querySelectorAll('[data-pick-toggle]').forEach(function(b){b.onclick=function(){var i=catalog[key].find(function(i){return i.id===b.dataset.pickToggle;});if(i.reservation||pickLocked(i.id))return;a.picks[key]=a.picks[key].includes(i.id)?a.picks[key].filter(function(id){return id!==i.id;}):a.picks[key].concat(i.id);save();results();};});
-            view.querySelectorAll('[data-pick-info]').forEach(function(b){b.onclick=function(){var i=catalog[key].find(function(i){return i.id===b.dataset.pickInfo;}),sheet=document.getElementById('sheet'),credit=window.PHOTO_CREDITS.find(function(c){return i.photo==='images/'+c.id+'.jpg';});sheet.innerHTML='<button id="pick-close" aria-label="Close">×</button><img class="pick-detail-photo" src="'+i.photo+'" alt="'+esc(i.name)+'">'+(i.exampleDish?'<small>Example dish</small>':'')+(credit?'<small class="pick-photo-credit">Photo: <a href="'+credit.photoUrl+'" target="_blank" rel="noopener">'+esc(credit.photographer)+' · '+esc(credit.license)+'</a></small>':'')+'<h2>'+esc(i.name)+'</h2><p>'+esc(i.intro)+'</p><p>Hours · '+DayBuilder.clock(i.hours.open)+'–'+DayBuilder.clock(i.hours.close)+'</p>'+(i.closedDays&&i.closedDays.length?'<p>Closed · '+i.closedDays.map(function(d){return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d];}).join(', ')+'</p>':'')+(i.closedDates.length?'<p>Closed · '+esc(i.closedDates.join(', '))+'</p>':'')+'<p>How long · '+PickCatalog.duration(i.duration)+'</p><p>Price · '+esc(i.price)+'</p>'+(i.reservation?'<p>'+v2i('lock',14)+'Booked '+esc(i.reservation.date+' '+i.reservation.time)+'</p>':'')+(food?'<h3>Sample menu</h3>'+i.sampleMenu.map(function(m){return '<p>'+esc(m.name)+' · '+esc(m.price)+'</p>';}).join(''):'')+'<h3>Example reviews</h3>'+i.sampleReviews.map(function(r){return '<p>'+r.stars+' ★ · '+esc(r.text)+'</p>';}).join('')+(!i.reservation&&!pickLocked(i.id)?'<footer class="pick-detail-footer"><button class="'+(a.picks[key].includes(i.id)?'outline':'primary')+' full" id="pick-detail-toggle">'+(a.picks[key].includes(i.id)?'Remove':'Add')+'</button></footer>':'');sheet.setAttribute('data-testid','pick-details');sheet.showModal();document.getElementById('pick-close').onclick=function(){sheet.close();};if(document.getElementById('pick-detail-toggle'))document.getElementById('pick-detail-toggle').onclick=function(){view.querySelector('[data-pick-toggle="'+i.id+'"]').click();sheet.close();};};});
+            view.querySelectorAll('[data-pick-info]').forEach(function(b){b.onclick=function(){var i=catalog[key].find(function(i){return i.id===b.dataset.pickInfo;}),sheet=document.getElementById('sheet'),credit=window.PHOTO_CREDITS.find(function(c){return i.photo==='images/'+c.id+'.jpg';});sheet.innerHTML='<button id="pick-close" aria-label="Close">×</button><img class="pick-detail-photo" src="'+i.photo+'" alt="'+esc(i.name)+'">'+(i.exampleDish?'<small>Example dish</small>':'')+(credit?'<small class="pick-photo-credit">'+tx('Photo:')+' <span data-user-content><a href="'+credit.photoUrl+'" target="_blank" rel="noopener">'+esc(credit.photographer)+'</a></span> · '+esc(credit.license)+'</small>':'')+'<h2>'+esc(i.name)+'</h2><p>'+esc(i.intro)+'</p><p>Hours · '+DayBuilder.clock(i.hours.open)+'–'+DayBuilder.clock(i.hours.close)+'</p>'+(i.closedDays&&i.closedDays.length?'<p>Closed · '+i.closedDays.map(function(d){return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d];}).join(', ')+'</p>':'')+(i.closedDates.length?'<p>Closed · '+esc(i.closedDates.join(', '))+'</p>':'')+'<p>How long · '+PickCatalog.duration(i.duration)+'</p><p>Price · '+esc(i.price)+'</p>'+(i.reservation?'<p>'+v2i('lock',14)+'Booked '+esc(i.reservation.date+' '+i.reservation.time)+'</p>':'')+(food?'<h3>Sample menu</h3>'+i.sampleMenu.map(function(m){return '<p>'+esc(m.name)+' · '+esc(m.price)+'</p>';}).join(''):'')+'<h3>Example reviews</h3>'+i.sampleReviews.map(function(r){return '<p>'+r.stars+' ★ · '+esc(r.text)+'</p>';}).join('')+(!i.reservation&&!pickLocked(i.id)?'<footer class="pick-detail-footer"><button class="'+(a.picks[key].includes(i.id)?'outline':'primary')+' full" id="pick-detail-toggle">'+(a.picks[key].includes(i.id)?'Remove':'Add')+'</button></footer>':'');sheet.setAttribute('data-testid','pick-details');sheet.showModal();document.getElementById('pick-close').onclick=function(){sheet.close();};if(document.getElementById('pick-detail-toggle'))document.getElementById('pick-detail-toggle').onclick=function(){view.querySelector('[data-pick-toggle="'+i.id+'"]').click();sheet.close();};};});
         }
         results();view.querySelectorAll('[data-pick-filter]').forEach(function(b){b.onclick=function(){pickFilter=b.dataset.pickFilter;pickScreen();};});view.querySelector('input').oninput=function(e){pickQuery=e.target.value;results();};
         on('pick-back',function(){if(!food&&editingPicks){state.answers=editingPicks.answers;editingPicks=null;save();go('plan');return;}pickFilter='All';pickQuery='';go(food?'pick-activities':pickBackPage());});on('pick-next',function(){pickFilter='All';pickQuery='';if(food)checkoutPicks();else go('pick-food');});
@@ -1624,10 +1626,10 @@
         // Google Places photos: linked author credit on every card and in details, plus "Google" attribution.
         // On cards it sits outside the pick button (no link nested in a button), over the photo's bottom edge.
         function photoCreditHtml(p,detail){if(p.source!=='google'||!p.creditName)return '';var src=window.GoNowPlaceSource&&GoNowPlaceSource.photoSrc?GoNowPlaceSource.photoSrc(p.photo):p.photo;if(!src)return '';
-            return '<small class="photo-credit'+(detail?'':' card-credit')+'" data-testid="photo-credit">Photo: '+(p.creditUrl&&/^https:\/\//.test(p.creditUrl)?'<a href="'+esc(p.creditUrl)+'" target="_blank" rel="noopener">'+esc(p.creditName)+'</a>':esc(p.creditName))+(detail?' · Google':'')+'</small>';}
+            return '<small class="photo-credit'+(detail?'':' card-credit')+'" data-testid="photo-credit">'+labelText('Photo:')+' '+(p.creditUrl&&/^https:\/\//.test(p.creditUrl)?'<span data-user-content><a href="'+esc(p.creditUrl)+'" target="_blank" rel="noopener">'+esc(p.creditName)+'</a></span>':'<span data-user-content>'+esc(p.creditName)+'</span>')+(detail?' · Google':'')+'</small>';}
         function details(p){
             var sheet=document.getElementById('sheet');
-            sheet.innerHTML='<button id="pick-close" aria-label="Close">×</button>'+media(p,true)+'<h2>'+esc(p.name)+'</h2>'+(p.intro?'<p>'+esc(p.intro)+'</p>':'')+(p.rating?'<p>'+esc(GoNowPlaceSource.ratingLabel(p))+' on Google</p>':'')+'<p>'+esc(p.parsedHours&&p.openingHours?p.openingHours:'Hours not listed')+'</p><p>How long · '+esc(GoNowPlaceSource.durationLabel(p))+'</p><p>Effort · '+esc(p.effort)+'</p>'+(p.address?'<p>'+esc(p.address)+'</p>':p.area?'<p>'+esc(p.area)+'</p>':'')+'<p><a href="'+esc(safeHref(p.mapUrl))+'" target="_blank" rel="noopener">Open in map</a></p>'+(p.photo&&p.creditUrl&&p.source!=='google'?'<small class="pick-photo-credit"><a href="'+esc(p.creditUrl)+'" target="_blank" rel="noopener">Photo: Wikipedia/Wikimedia Commons</a></small>':'')+'<footer class="pick-detail-footer"><button class="primary full" id="pick-detail-toggle">'+(a.picks[key].includes(p.id)?'Remove':'Add')+'</button></footer>';
+            sheet.innerHTML='<button id="pick-close" aria-label="Close">×</button>'+media(p,true)+'<h2>'+esc(p.name)+'</h2>'+(p.intro?'<p>'+esc(p.intro)+'</p>':'')+(p.rating?'<p>'+esc(GoNowPlaceSource.ratingLabel(p))+' on Google</p>':'')+'<p>'+esc(p.parsedHours&&p.openingHours?p.openingHours:'Hours not listed')+'</p><p>How long · '+esc(GoNowPlaceSource.durationLabel(p))+'</p><p>Effort · '+esc(p.effort)+'</p>'+(p.address?'<p>'+esc(p.address)+'</p>':p.area?'<p>'+esc(p.area)+'</p>':'')+'<p><a href="'+esc(safeHref(p.mapUrl))+'" target="_blank" rel="noopener">Open in map</a></p>'+(p.photo&&p.creditUrl&&p.source!=='google'?'<small class="pick-photo-credit"><a href="'+esc(p.creditUrl)+'" target="_blank" rel="noopener">'+labelText('Photo:')+' '+labelText('Wikimedia Commons')+'</a></small>':'')+'<footer class="pick-detail-footer"><button class="primary full" id="pick-detail-toggle">'+(a.picks[key].includes(p.id)?'Remove':'Add')+'</button></footer>';
             sheet.setAttribute('data-testid','pick-details');sheet.showModal();document.getElementById('pick-close').onclick=function(){sheet.close();};document.getElementById('pick-detail-toggle').onclick=function(){toggle(p.id);sheet.close();};
         }
         function toggle(id){if(pickLocked(id))return;a.picks[key]=a.picks[key].includes(id)?a.picks[key].filter(function(x){return x!==id;}):a.picks[key].concat(id);save();results();}
@@ -1922,7 +1924,7 @@
     }
     function sleepQuestion(){return '<section class="optional-section"><span class="section-label">'+tx('Optional')+'</span><h2>'+tx('Your usual sleep at home')+'</h2><p>'+tx(state.answers.mode==='local'?'Helps us keep plans out of your sleep.':'Helps us ease you into local time.')+'</p><details class="about-tap" data-testid="sleep-about"><summary>'+tx('About sleep times')+'</summary><p>'+tx('We assume 10:30 PM–6:30 AM unless you change these. Clear both fields to use itinerary estimates.')+'</p></details><label>'+tx('Bedtime')+'<input type="time" data-testid="sleep-bedtime" value="'+esc(state.answers.bedtime===undefined?'22:30':state.answers.bedtime)+'"></label><label>'+tx('Wake time')+'<input type="time" data-testid="sleep-wake" value="'+esc(state.answers.wake)+'"></label></section>';}
     function groupPaceLabel(group){if(group.every(function(t){return t.level==='unsure';}))return 'Pace not set yet';if(group.every(function(t){return t.level===group[0].level;}))return (group.length===2?'Both':'Everyone')+': '+paceLabels[group[0].level]+' pace';return group.map(function(t,i){return esc(t.name||(i?'Partner':'You'))+': '+paceLabels[t.level];}).join(' · ');}
-    function paceSummary(){return '<div data-testid="pace-summary">Pace &amp; activities: '+esc(({gentle:'Gentle',active:'Active',athlete:'Athlete',unsure:'Not sure'})[state.answers.level])+((state.answers.activities||[]).length?' · '+esc(state.answers.activities.map(function(v){return v[0].toUpperCase()+v.slice(1);}).join(', ')):'')+'</div>'+btn('Edit','pace-summary-edit','outline','aria-expanded="'+!!state.paceEditing+'" aria-controls="pace-inline"')+'<div id="pace-inline" '+(state.paceEditing?'':'hidden')+'>'+(state.paceEditing?wellnessPicker().replace(/ data-topic="(?:pace|activities)"/g,''):'')+'</div>';}
+    function paceSummary(){var level=({gentle:'Gentle',active:'Active',athlete:'Athlete',unsure:'Not sure'})[state.answers.level];var acts=(state.answers.activities||[]).map(function(v){return tx(v.charAt(0).toUpperCase()+v.slice(1));});return '<div data-testid="pace-summary">'+esc(tx('Pace & activities:'))+' '+esc(tx(level))+(acts.length?' · '+esc(acts.join('、')):'')+'</div>'+btn('Edit','pace-summary-edit','outline','aria-expanded="'+!!state.paceEditing+'" aria-controls="pace-inline"')+'<div id="pace-inline" '+(state.paceEditing?'':'hidden')+'>'+(state.paceEditing?wellnessPicker().replace(/ data-topic="(?:pace|activities)"/g,''):'')+'</div>';}
     function foodQuestion(){
         var a=state.answers;
         function chips(key,values){return '<div class="activity-chips">'+values.map(function(v){return '<button type="button" data-testid="food-chip" data-key="'+key+'" data-value="'+esc(v)+'" aria-pressed="'+a[key].includes(v)+'">'+esc(tx(v))+'</button>';}).join('')+'</div>';}
@@ -2006,7 +2008,7 @@
     function partySize(a){a=a||state.answers;return a.who==='solo'?1:a.who==='couple'?2:Number(a.adults||0)+Number(a.kids||0);}
     function eachPerson(){return partySize()>1&&state.answers.track==='each';}
     function trackedTravelers(){return eachPerson()?travelers():[{name:'',level:state.answers.level}];}
-    function trackChoice(){return partySize()>1?'<fieldset class="track-choice"><legend>How should we track?</legend><div class="options" data-testid="track-choice">'+option('together','Track together','One shared plan','track')+option('each','Track each person','Per-person check-ins','track')+'</div></fieldset>':'';}
+    function trackChoice(){return partySize()>1?'<fieldset class="track-choice"><legend>'+tx('How should we track?')+'</legend><div class="options" data-testid="track-choice">'+option('together','Track together','One shared plan','track')+option('each','Track each person','Per-person check-ins','track')+'</div></fieldset>':'';}
     function trackToggle(){return partySize()>1?'<button type="button" data-testid="track-toggle" aria-label="Switch tracking" aria-pressed="'+eachPerson()+'">'+(eachPerson()?'Tracking: Each person':'Tracking: Together')+'</button>':'';}
     function hasSectionContent(body){return /<(?:input|button|select|textarea|svg|img|canvas)\b/i.test(body)||!!String(body).replace(/<[^>]*>/g,'').replace(/&(?:nbsp|#160);/g,' ').trim();}
     function section(title,body,tag,attrs){return hasSectionContent(body)?'<'+(tag||'section')+(attrs?' '+attrs:'')+'>'+(tag==='details'?'<summary>'+title+'</summary>':'<h3>'+title+'</h3>')+body+'</'+(tag||'section')+'>':'';}
@@ -2109,9 +2111,9 @@
         return '';
     }
     function dayHeadHTML(d, i, m) {
-        var car=d.car||{},carText=[car.level,car.note].filter(function(v){return typeof v==='string'&&v.trim();}).map(function(v){return v.trim();}).join(' · ');
-        var transfers=state.plan.id.startsWith('template-')&&d.items.length>1?'<div class="template-transfers">'+d.items.slice(0,-1).map(function(item,index){return '<p class="travel-chip" data-testid="travel-chip">'+esc(item.title)+' → '+esc(d.items[index+1].title)+': '+esc(item.travelToNext||'Local transfer — confirm route')+'</p>';}).join('')+'</div>':'';
-        var hint=/uber|rideshare|taxi/i.test(carText)?'Uber':/not needed|no car/i.test(carText)?'No car':String(car.level||car.note||'Transfers').trim().split(/\s+/).slice(0,2).join(' ');
+        var car=d.car||{},carRaw=[car.level,car.note].filter(function(v){return typeof v==='string'&&v.trim();}).map(function(v){return v.trim();}),carText=carRaw.map(function(v){return v.split(' / ').map(function(part){return tx(part.trim());}).join(' / ');}).join(' · ');
+        var transfers=state.plan.id.startsWith('template-')&&d.items.length>1?'<div class="template-transfers">'+d.items.slice(0,-1).map(function(item,index){return '<p class="travel-chip" data-testid="travel-chip">'+esc(tx(item.title))+' → '+esc(tx(d.items[index+1].title))+'：'+esc(tx(item.travelToNext||'Local transfer — confirm route'))+'</p>';}).join('')+'</div>':'';
+        var hint=/uber|rideshare|taxi/i.test(carRaw.join(' '))?'Uber':/not needed|no car/i.test(carRaw.join(' '))?'No car':(carRaw[0]||'Transfers').trim().split(/\s+/).slice(0,2).join(' ');
         var aroundLabel='Getting around · '+hint;var aroundShown=(typeof GoNowI18n!=='undefined'&&GoNowI18n.lang==='zh-Hans')?tx('Getting around')+' · '+tx(hint):aroundLabel;var info=carText||transfers?'<details data-testid="day-info"><summary><span class="day-info-chevron" aria-hidden="true">▸</span>'+esc(aroundShown)+'</summary>'+(carText?'<p>'+esc(tx(carText))+'</p>':'')+transfers+'</details>':'';
         var label=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?window.GoNowI18n.date(d.date,{weekday:'short',month:'short',day:'numeric'}):new Date(d.date+'T12:00:00').toLocaleDateString('en-US',  {
             weekday:'short', month:'short', day:'numeric'
@@ -2201,10 +2203,10 @@
                 if(item&&item.originalTitle)it=Object.assign({},it,{title:item.title,time:item.start!=null?window.DayBuilder.range(item.start,item.end):it.time});
                 var html='<div class="db-item" data-item-id="'+esc(it.id)+'"'+(chest?'':' id="item-'+esc(it.id)+'"')+'>'+itemArticle(it,{photo:!['travel','flight'].includes(item.kind),travel:!chest,noActions:true,noLock:true})+'</div>';
                 (item&&item.extraSources||[]).forEach(function(id){var ride=find(id,date);if(ride)html+='<div class="db-item db-item-ride" data-item-id="'+esc(ride.id)+'" id="item-'+esc(ride.id)+'"><p class="section-label">'+tx('Getting there and back')+'</p>'+itemArticle(ride,{travel:true,noActions:true,noLock:true})+'</div>';});
-                var by=(item&&item.photoBy)||(it&&it.photoBy);if(by&&by.name)html+='<small class="photo-credit">Photo: '+(by.url&&/^https:\/\//.test(by.url)?'<a href="'+esc(by.url)+'" target="_blank" rel="noopener">'+esc(by.name)+'</a>':esc(by.name))+' · Google</small>';
+                var by=(item&&item.photoBy)||(it&&it.photoBy);if(by&&by.name)html+='<small class="photo-credit">'+tx('Photo:')+' '+(by.url&&/^https:\/\//.test(by.url)?'<span data-user-content><a href="'+esc(by.url)+'" target="_blank" rel="noopener">'+esc(by.name)+'</a></span>':'<span data-user-content>'+esc(by.name)+'</span>')+' · Google</small>';
                 return html;
             },
-            photoCredit:function(src){var it=state.plan.days.flatMap(function(d){return d.items;}).find(function(i){return i.id===src;});return it&&it.photoBy&&it.photoBy.name?'Photo: '+it.photoBy.name+' · Google':'';},
+            photoCredit:function(src){var it=state.plan.days.flatMap(function(d){return d.items;}).find(function(i){return i.id===src;});return it&&it.photoBy&&it.photoBy.name?tx('Photo:')+' '+it.photoBy.name+' · Google':'';},
             afterRender:function(scope){pruneEmptySections(scope);paintWeather(scope);bindItems(scope);bindPace(scope);scope.querySelectorAll('[data-db-source]').forEach(function(row){var src=row.dataset.dbSource,it=p.days.flatMap(function(d){return d.items;}).find(function(i){return i.id===src;});var host=row.querySelector('.db-activity');if(host){if(it){var safe=window.GoNowDiet.safeMeal(Object.assign({},it,{locked:it.locked||row.classList.contains('db-locked')}),state.answers);host.insertAdjacentHTML('beforeend',dietTag(safe));if(safe.title!==it.title){var title=host.querySelector('.db-expand strong,strong[id^=db-title]');if(title)title.textContent=safe.title;}}(eachPerson()?travelers():[]).forEach(function(t,i){var c=window.GoNowCheckin.get('gonow.checkin.v1',window.DayBuilder.selectedDate(),personId(i)),alt=(c.alternatives||{})[row.dataset.dbId];if(alt&&!row.classList.contains('db-locked'))host.insertAdjacentHTML('beforeend','<small class="traveler-alternative" data-testid="traveler-alternative">'+esc(t.name)+': '+esc(alt.title.toLowerCase())+' instead</small>');});}});}
         };
     }
@@ -2443,13 +2445,13 @@
                 var q=Math.max(1, Math.min(99, Number(el.value)||1));
                 state.packMeta.quantities[el.dataset.quantity]=q;
                 persistPackMeta();
-                announce('Quantity updated to '+q+'.');
+                announce(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'数量改成 '+q+'。':'Quantity updated to '+q+'.');
             };
         });
         view.querySelectorAll('[data-pack-group]').forEach(function(el) {
             el.onclick=function() {
                 var group=packingGroups()[Number(el.dataset.packGroup)].group;
-                showForm('Add to '+esc(group), '<label>Item name<input name="title" required data-testid="packing-name"></label><label>Quantity<input data-testid="packing-add-quantity" name="qty" type="number" min="1" max="99" value="1"></label>', function(f) {
+                showForm(tx('Add to')+' '+esc(tx(group)), '<label>'+tx('Item name')+'<input name="title" required data-testid="packing-name"></label><label>'+tx('Quantity')+'<input data-testid="packing-add-quantity" name="qty" type="number" min="1" max="99" value="1"></label>', function(f) {
                     state.packMeta.customPacking=state.packMeta.customPacking||[];
                     state.packMeta.customPacking.push( {
                         id:'pack-'+Date.now(), name:f.title.value, qty:Math.max(1, Number(f.qty.value)||1), group:group, from:[]

@@ -59,6 +59,35 @@ function tx(s) {
     if (!I || I.lang !== 'zh-Hans' || s == null) return s;
     return I.phrase(s);
 }
+function zhClockText(raw) {
+    const I = window.GoNowI18n;
+    if (!(I && I.lang === 'zh-Hans')) return raw;
+    const m = String(raw).match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+    if (!m) return raw;
+    let h = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === 'PM') h += 12;
+    return I.time(h * 60 + Number(m[2]));
+}
+function showNote(note) {
+    if (!(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans')) return note;
+    let m = String(note).match(/^Ends (\d{1,2}:\d{2} (?:AM|PM)) — you'd miss (.+)$/);
+    if (m) return '到 ' + zhClockText(m[1]) + ' 就结束了，会赶不上 ' + tx(m[2]);
+    m = String(note).match(/^After dark — sunset ~(.+)$/);
+    if (m) return '天已经黑了，日落大约在 ' + zhClockText(m[1]);
+    m = String(note).match(/^Starts after sunset \(~(.+)\)$/);
+    if (m) return '开始的时候太阳已经下山（大约 ' + zhClockText(m[1]) + '）';
+    m = String(note).match(/^Overlaps (.+)$/);
+    if (m) return '和 ' + tx(m[1]) + ' 的时间叠在一起';
+    m = String(note).match(/^(.+) conflicts with your flight$/);
+    if (m) return tx(m[1]) + ' 和航班时间冲突';
+    return tx(note);
+}
+function showTravel(label) {
+    if (!(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans')) return label;
+    const m = String(label).match(/^(.*?) · leave by (\d{1,2}:\d{2} (?:AM|PM))$/);
+    if (!m) return tx(label);
+    return tx(m[1]) + ' · ' + zhClockText(m[2]) + ' 前出发';
+}
 function editFields(item, date, start) {
     const title = String(item && item.title || '');
     const titleZh = tx(title);
@@ -811,7 +840,7 @@ function mount(root, ctx = {}) {
             ctx.undo?.('Swapped ·',()=>{Object.keys(days).forEach(k=>delete days[k]);Object.assign(days,before);restorePicks?.();save();render();});
         };
         const results=sheet.querySelector('[data-results]');
-        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);const zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(tx(r.pick.name))+' · '+(zh?r.duration+' 分钟':r.duration+' min')+(r.travel.label?' · '+esc(tx(r.travel.label)):'')+'</button>').join('')||'<p>'+(q?tx('No matches'):tx('Nothing else fits this time'))+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
+        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);const zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(tx(r.pick.name))+' · '+(zh?r.duration+' 分钟':r.duration+' min')+(r.travel.label?' · '+esc(showTravel(r.travel.label)):'')+'</button>').join('')||'<p>'+(q?tx('No matches'):tx('Nothing else fits this time'))+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
         sheet.querySelector('input').oninput=filter;sheet.querySelector('[data-close]').onclick=()=>{sheet.close();sheet.remove();};sheet.querySelector('[data-testid=swap-free]').onclick=()=>finish(null);
         root.appendChild(sheet);filter();sheet.showModal();
     }
@@ -905,7 +934,7 @@ function mount(root, ctx = {}) {
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
                 ${tray ? controls : ''}
-                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(i.overlapNote)}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(tx(note))+'">'+esc(tx(note))+'</span> · <button data-flight-conflict-edit>'+tx('Edit')+'</button>':tx('Heads-up:')+' '+esc(tx(note))}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">${tx('DAN guidance')}</a>` : ''}</p>`).join('')}
+                ${i.overlapNote && !(i.notes || []).includes(i.overlapNote) ? `<p class="db-note">${esc(showNote(i.overlapNote))}</p>` : ''}${(i.notes || []).map((note, index) => `<p class="db-note ${/conflicts with your flight/.test(note)?'flight-conflict-notice':''}" id="${esc(noteId + '-' + index)}" data-testid="db-note"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1L15 14H1Z" fill="none" stroke="currentColor"/><path d="M8 5v4m0 2v1" stroke="currentColor"/></svg>${/conflicts with your flight/.test(note)?'<span class="flight-conflict-text" title="'+esc(showNote(note))+'">'+esc(showNote(note))+'</span> · <button data-flight-conflict-edit>'+tx('Edit')+'</button>':tx('Heads-up:')+' '+esc(showNote(note))}${note.includes('diving') ? ` <a href="${esc(window.OAHU_SOURCES.dan)}" target="_blank" rel="noopener">${tx('DAN guidance')}</a>` : ''}</p>`).join('')}
             </div>
             ${tray ? '' : (controls || plus ? `<div class="db-side">${controls}${plus}</div>` : '')}
             ${menu}
@@ -1299,7 +1328,7 @@ function mount(root, ctx = {}) {
             if (i.travel && i.travel.label && !parked) {
                 const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
                 const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
-                parts.push({short: tx(shortHop(i.travel.label)), detail: [tx(i.travel.label), tx(i.place || ''), when].filter(Boolean).join(' · '), icon: hopIcon});
+                parts.push({short: tx(shortHop(i.travel.label)), detail: [showTravel(i.travel.label), tx(i.place || ''), when].filter(Boolean).join(' · '), icon: hopIcon});
             }
             if (isConnector(i)) { parts.push(connectorBit(i)); prevShown = i; return; }
             prevShown = i;
@@ -1685,7 +1714,7 @@ function mount(root, ctx = {}) {
             reviewTransfers(current(),item);
             item.originalTitle ||= item.title; item.title=cleanTimeTitle(item.title,item.preferred);
             Object.assign(item,{preferred:start,duration:length,manualTime:true,estimate: !touched,hoursOk:!!blockedOn({...item,preferred:start,duration:length},date,ruleContext())});
-            sortDay(date); save(); closeTime(); announce(item.kind === 'travel' ? 'Departure time updated.' : 'Activity time updated.');
+            sortDay(date); save(); closeTime(); announce(tx(item.kind === 'travel' ? 'Departure time updated.' : 'Activity time updated.'));
             },{explicit:true});
             return;
         }
