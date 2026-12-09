@@ -2459,3 +2459,8 @@ html.reduce-motion button:active{transform:none!important}
 :lang(zh-Hans) h1,:lang(zh-Hans) h2,:lang(zh-Hans) h3{text-wrap:balance}
 :lang(zh-Hans) p{text-wrap:pretty}
 :lang(zh-Hans) .day-add-link,:lang(zh-Hans) .text-link{white-space:normal}
+
+.profile-voice{border:0;margin:16px 0;padding:0}
+.profile-voice legend{font:600 15px/1.4 var(--font-ui);margin:0 0 4px}
+.profile-voice label{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;cursor:pointer}
+.profile-voice input{width:22px;height:22px;margin:0}
