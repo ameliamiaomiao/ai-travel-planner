@@ -2433,3 +2433,25 @@ html.reduce-motion button:active{transform:none!important}
 .after-line{position:relative;margin:48px 0 0;max-width:16em;font-family:var(--font-display);font-style:italic;font-weight:450;font-size:22px;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}
 .after-close{position:relative;margin:auto 0 0;padding-top:56px;font-family:var(--font-display);font-style:italic;font-weight:450;font-size:16px;line-height:1.4;color:var(--ink)}
 @media(min-width:768px){.after-card{width:360px;min-height:680px;padding:64px 32px 48px}}
+
+/* Language toggle. One control, left of Sign in. Narrow phones keep a single row. */
+.lang-toggle{flex:0 0 auto;min-width:44px;height:44px;margin-left:8px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 13px/1 var(--font-ui);white-space:nowrap;cursor:pointer}
+.lang-toggle .is-current{font-weight:700;color:var(--accent-text)}
+.topbar>*{min-width:0}
+@media(max-width:359px){
+  .topbar{padding:0 12px;gap:4px}
+  .topbar .nav-toggle{margin-right:4px}
+  .topbar .logo{font-size:22px}
+  .topbar .logo-mark{display:none}
+  .lang-toggle{margin-left:4px;padding:0 8px}
+  .topbar>[data-testid=sign-in],.topbar>[data-testid=account-button]{margin-left:4px;padding:8px}
+  .topbar [data-testid=sync-status]{font-size:0}
+  .topbar [data-testid=sync-status] .sync-dot,.topbar [data-testid=sync-status] svg{font-size:14px}
+}
+:lang(zh-Hans){--font-display:var(--font-ui);line-height:1.7;line-break:strict;word-break:normal;overflow-wrap:break-word;text-autospace:normal}
+:lang(zh-Hans) *{letter-spacing:0}
+:lang(zh-Hans) .eyebrow,:lang(zh-Hans) .topnote{letter-spacing:.04em}
+:lang(zh-Hans) em,:lang(zh-Hans) i{font-style:normal}
+:lang(zh-Hans) h1,:lang(zh-Hans) h2,:lang(zh-Hans) h3{text-wrap:balance}
+:lang(zh-Hans) p{text-wrap:pretty}
+:lang(zh-Hans) .day-add-link,:lang(zh-Hans) .text-link{white-space:normal}
