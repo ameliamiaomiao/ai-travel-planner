@@ -1141,6 +1141,12 @@ function mount(root, ctx = {}) {
             .map(i => ({id:i.id, date:d.date, time:range(i.start,i.end)})));
     }
     root.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && resetOpen && !root.querySelector('dialog[open]')) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            resetOpen = false; render();
+            root.querySelector('[data-testid=day-reset]')?.focus();
+            return;
+        }
         if (e.key === 'Escape' && editingTime && !root.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); closeTime(); }
     });
     function alreadyOnDay(item) {

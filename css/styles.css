@@ -2228,7 +2228,11 @@ input[type=checkbox]:checked::after{clip-path:inset(0 0 0 0)}
   .db-root .db-daycard .db-pair .transport-icon,
   .db-root .db-daycard .db-pair .kind-icon,
   .db-root .db-daycard .db-pair .db-side button:not(:disabled):not([role=menuitem]){transition:color 0s,background-color 0s,fill 0s,stroke 0s,transform 900ms var(--spring),box-shadow 300ms ease}
+  .db-root .db-daycard .db-pair button.db-expand:not(:disabled):active,
+  .db-root .db-daycard .db-pair button.db-time:not(:disabled):active,
+  .db-root .db-daycard .db-pair .db-side button:not(:disabled):not([role=menuitem]):active{transition:transform 90ms cubic-bezier(.3,.7,.4,1),box-shadow 90ms ease}
 }
+.db-pair.is-open .image-label,.db-pair.is-open .image-label a,.db-pair.is-open .photo-credit,.db-pair.is-open .photo-credit a,.db-pair.is-open .sources,.db-pair.is-open .sources a{color:#F3EDE0}
 
 /* legacy plan view icons: line icons instead of emoji */
 .item::before{content:'';display:none}
