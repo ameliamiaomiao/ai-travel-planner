@@ -1,0 +1,53 @@
+const assert = require('assert');
+const I = require('../js/i18n.js');
+require('../locales/en.js');
+require('../locales/zh-Hans.js');
+
+assert.strictEqual(I.negotiate(['zh-CN']), 'zh-Hans');
+assert.strictEqual(I.negotiate(['zh-SG']), 'zh-Hans');
+assert.strictEqual(I.negotiate(['zh']), 'zh-Hans');
+assert.strictEqual(I.negotiate(['zh-Hans-CN']), 'zh-Hans');
+assert.strictEqual(I.negotiate(['zh-TW']), 'en');
+assert.strictEqual(I.negotiate(['zh-HK']), 'en');
+assert.strictEqual(I.negotiate(['zh-Hant']), 'en');
+assert.strictEqual(I.negotiate(['zh-TW', 'en']), 'en');
+assert.strictEqual(I.negotiate(['zh-TW', 'zh-CN']), 'zh-Hans');
+assert.strictEqual(I.negotiate([]), 'en');
+assert.strictEqual(I.negotiate(['fr-FR']), 'en');
+assert.strictEqual(I.negotiate(['en-GB']), 'en');
+
+I.setLang('en');
+assert.strictEqual(I.t('day.title', {n: 2}), 'Day 2');
+assert.strictEqual(I.t('missing.key'), 'missing.key');
+assert.doesNotThrow(() => I.t('day.title', {}));
+assert.ok(I.t('day.title', {}).includes('{n}'));
+assert.strictEqual(I.time(5 * 60 + 35), '5:35 AM');
+assert.strictEqual(I.time(0), '12:00 AM');
+assert.strictEqual(I.time(12 * 60), '12:00 PM');
+assert.strictEqual(I.time(15 * 60), '3:00 PM');
+assert.strictEqual(I.time(18 * 60 + 5), '6:05 PM');
+assert.strictEqual(I.tempF(84), '84°');
+assert.strictEqual(I.money(1500), '$1,500');
+
+I.setLang('zh-Hans');
+assert.strictEqual(I.lang, 'zh-Hans');
+assert.strictEqual(I.t('topbar.signIn'), '登录');
+assert.strictEqual(I.t('day.title', {n: 2}), '第 2 天');
+assert.strictEqual(I.t('day.summary.heads', {count: 1}), '1 条提醒');
+assert.strictEqual(I.t('day.summary.heads', {count: 3}), '3 条提醒');
+assert.strictEqual(I.time(5 * 60 + 35), '上午 5:35');
+assert.strictEqual(I.time(15 * 60), '下午 3:00');
+assert.strictEqual(I.time(19 * 60 + 30), '晚上 7:30');
+assert.strictEqual(I.time(12 * 60), '中午 12:00');
+assert.strictEqual(I.timeRange(6 * 60, 7 * 60 + 30), '上午 6:00–7:30');
+assert.strictEqual(I.tempF(84), '29°C');
+assert.strictEqual(I.tempF(69), '21°C');
+assert.strictEqual(I.miles(1), '1.6 公里');
+assert.strictEqual(I.noteOk('Done.'), false);
+assert.strictEqual(I.noteOk('好了'), true);
+assert.strictEqual(I.meta().speech, 'zh-CN');
+assert.strictEqual(I.phrase('Uber'), 'Uber');
+
+I.setLang('en');
+assert.strictEqual(I.noteOk('Done.'), true);
+console.log('PASS i18n negotiate, fallback, plural, time, temperature and distance');
