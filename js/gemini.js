@@ -226,7 +226,7 @@ function readEdit(raw,items,dates){
 }
 // Simple edits never need AI; anything else goes to AI when it is available.
 async function edit(text,items,dates){
- const local=localEdit(text,items,dates);if(local&&local.locked)return {ops:[],by:'local',say:local.locked.title+' is locked'};if(local)return {ops:local,by:'local'};
+ const local=localEdit(text,items,dates);if(local&&local.locked){const I=root.GoNowI18n;const name=I&&I.lang==='zh-Hans'?I.phrase(local.locked.title):local.locked.title;const tail=I&&I.lang==='zh-Hans'?I.phrase('is locked'):'is locked';return {ops:[],by:'local',say:name+' '+tail};}if(local)return {ops:local,by:'local'};
  if(!available())return {ops:[],by:'none',say:status().line};
  const r=readEdit(await ask('edit',editPrompt(text,items,dates),EDIT_SCHEMA),items,dates);return Object.assign(r,{by:'ai'});
 }

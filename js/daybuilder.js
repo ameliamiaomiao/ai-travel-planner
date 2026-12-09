@@ -790,7 +790,7 @@ function mount(root, ctx = {}) {
         const catalog=ctx.swapCatalog();
         if(catalog===null){
             // Places for this city are still loading (new session or device): wait briefly, then open.
-            const wait=document.createElement('dialog');wait.setAttribute('data-testid','swap-sheet');wait.className='swap-sheet';wait.innerHTML='<button type="button" data-close aria-label="Close">×</button><h2>Swap</h2><p role="status" data-testid="swap-loading">Loading places…</p>';
+            const wait=document.createElement('dialog');wait.setAttribute('data-testid','swap-sheet');wait.className='swap-sheet';wait.innerHTML='<button type="button" data-close aria-label="'+tx('Close')+'">×</button><h2>'+tx('Swap')+'</h2><p role="status" data-testid="swap-loading">'+tx('Loading places…')+'</p>';
             root.appendChild(wait);wait.showModal();let tries=0;const close=()=>{clearInterval(timer);wait.close();wait.remove();};wait.querySelector('[data-close]').onclick=close;
             const timer=setInterval(()=>{const next=ctx.swapCatalog();if(next!==null||++tries>40){close();if(next&&next.length)openSwap(id);else announce('Couldn’t load places. Try again.');}},500);
             return;
@@ -800,7 +800,7 @@ function mount(root, ctx = {}) {
         const origin=identify(shown[index-1]||{})||identify(item)||item;
         const candidates=slotCandidates({item,previous:origin,next:shown[index+1],catalog,inPlan:used,date:on,mode:roadMode(item,{date:on},ctx)});
         const sheet=document.createElement('dialog');sheet.setAttribute('data-testid','swap-sheet');sheet.className='swap-sheet';
-        sheet.innerHTML='<button type="button" data-close aria-label="Close">×</button><h2>Swap</h2><input type="search" aria-label="Search places" placeholder="Search places"><div data-results></div><button type="button" data-testid="swap-free">Remove, keep time free</button>';
+        sheet.innerHTML='<button type="button" data-close aria-label="'+tx('Close')+'">×</button><h2>'+tx('Swap')+'</h2><input type="search" aria-label="'+tx('Search places')+'" placeholder="'+tx('Search places')+'"><div data-results></div><button type="button" data-testid="swap-free">'+tx('Remove, keep time free')+'</button>';
         const finish=choice=>{
             if(suggesting){const p=choice?.pick;window.goNowAccount.change(id,p?{action:'swap',title:item.title,alternative:{title:p.name,sourceId:p.id,place:p.area||p.name,duration:choice.duration}}:{action:'remove',title:item.title});sheet.close();sheet.remove();return;}
             const before=clone(days), restorePicks=ctx.swapPicks?.(identify(item),choice?.pick);
@@ -811,13 +811,15 @@ function mount(root, ctx = {}) {
             ctx.undo?.('Swapped ·',()=>{Object.keys(days).forEach(k=>delete days[k]);Object.assign(days,before);restorePicks?.();save();render();});
         };
         const results=sheet.querySelector('[data-results]');
-        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(r.pick.name)+' · '+r.duration+' min'+(r.travel.label?' · '+esc(r.travel.label):'')+'</button>').join('')||'<p>'+(q?'No matches':'Nothing else fits this time')+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
+        function filter(){const q=sheet.querySelector('input').value.toLowerCase();const rows=candidates.filter(r=>(r.pick.name+' '+r.pick.category).toLowerCase().includes(q)).slice(0,5);const zh=window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';results.innerHTML=rows.map((r,n)=>'<button type="button" data-testid="swap-option" data-choice="'+n+'">'+esc(tx(r.pick.name))+' · '+(zh?r.duration+' 分钟':r.duration+' min')+(r.travel.label?' · '+esc(tx(r.travel.label)):'')+'</button>').join('')||'<p>'+(q?tx('No matches'):tx('Nothing else fits this time'))+'</p>';results.querySelectorAll('button').forEach(b=>b.onclick=()=>finish(rows[+b.dataset.choice]));}
         sheet.querySelector('input').oninput=filter;sheet.querySelector('[data-close]').onclick=()=>{sheet.close();sheet.remove();};sheet.querySelector('[data-testid=swap-free]').onclick=()=>finish(null);
         root.appendChild(sheet);filter();sheet.showModal();
     }
     function positionMessage(id, zone) {
         const list = zone === 'tray' ? current().unscheduled : visibleItems(current(), date);
         const index = list.findIndex(i => i.id === id);
+        const name = tx(list[index].title);
+        if (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return name + '，第 ' + (index + 1) + ' 个，共 ' + list.length + ' 个。';
         return `${list[index].title}, position ${index + 1} of ${list.length}.`;
     }
     function lockButton(i, title, uid) {
@@ -861,14 +863,14 @@ function mount(root, ctx = {}) {
         const classes = ['db-pair', yours && 'db-yours', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
             i.kind === 'prep' && 'db-prep', i.flex && 'db-free', detail && 'db-expandable', open && 'is-open',
             picked?.id === i.id && picked.zone === (tray ? 'tray' : 'day') && 'db-picked'].filter(Boolean).join(' ');
-        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? 'Pick a time' : 'Schedule'}</button>${i.needsTime ? '<small>'+tx('Needs a time')+'</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
+        const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? tx('Pick a time') : tx('Schedule')}</button>${i.needsTime ? '<small>'+tx('Needs a time')+'</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
         const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
-        const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
+        const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> '+tx('Locked')+'</span>' : '';
         const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
         const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
             (_, start, action, icon, end) => start + icon + '<span>' + tx(menuLabels[action]) + '</span>' + end);
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
-        const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
+        const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">'+tx('Swap')+'</button>' : '';
         const availableActions = actions;
         const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>'+tx('Remove from day')+'</span></button>'):'';
         const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+tx('Add it again')).replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+tx('Move to another day'))).replace(/<button /g, '<button role="menuitem" ');
@@ -940,7 +942,7 @@ function mount(root, ctx = {}) {
         const dialog = document.createElement('dialog');
         dialog.dataset.testid = 'unlock-confirm';
         dialog.addEventListener('cancel', () => dialog.remove());
-        dialog.innerHTML = '<p>Unlock this item’s reserved time before changing it?</p><button data-testid="unlock-accept">Unlock this item</button><button data-testid="unlock-decline">Keep reserved time</button>';
+        dialog.innerHTML = '<p>'+tx('Unlock this item’s reserved time before changing it?')+'</p><button data-testid="unlock-accept">'+tx('Unlock this item')+'</button><button data-testid="unlock-decline">'+tx('Keep reserved time')+'</button>';
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-testid=unlock-decline]').onclick = () => dialog.remove();
         dialog.querySelector('[data-testid=unlock-accept]').onclick = () => { // Explicit move/time confirmation can release a reservation; the static tag cannot.

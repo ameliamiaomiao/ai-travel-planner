@@ -95,7 +95,7 @@ for (const m of phraseSrc.matchAll(/"((?:\\.|[^"\\])*)"\s*:/g)) {
 const lookedUp = new Set();
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
-  for (const m of text.matchAll(/\btx\(\s*'([^']+)'/g)) lookedUp.add(m[1]);
+  for (const m of text.matchAll(/\b(?:tx|labelText)\(\s*'([^']+)'/g)) lookedUp.add(m[1]);
   for (const m of text.matchAll(/\.phrase\(\s*'([^']+)'/g)) lookedUp.add(m[1]);
 }
 for (const text of lookedUp) {
@@ -107,7 +107,7 @@ let englishStrings = 0;
 for (const file of files.filter(f => f.includes('/js/'))) {
   const text = fs.readFileSync(file, 'utf8');
   const covered = new Set();
-  for (const m of text.matchAll(/(?:\btx|\.phrase|\bt|\bbtn|\bheading|\bsubheading)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
+  for (const m of text.matchAll(/(?:\btx|\.phrase|\bt|\bbtn|\bheading|\bsubheading|\blabelText)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
   for (const m of text.matchAll(/(['"`])(?:\\.|(?!\1).)*\1/g)) {
     const body = m[0];
     if ((body.match(/[A-Za-z]{3,}/g) || []).length < 2 || /https?:|function |=>/.test(body)) continue;
@@ -115,7 +115,13 @@ for (const file of files.filter(f => f.includes('/js/'))) {
     if (covered.has(m.index)) continue;
     englishStrings++;
   }
-  for (const m of text.matchAll(/>([^<>{}\n]{3,90})</g)) {
+  for (const m of text.matchAll(/(?:title|aria-label|placeholder)="([A-Za-z][^"\\]{2,80})"/g)) {
+    const val = m[1];
+    if ((val.match(/[A-Za-z]{2,}/g) || []).length < 2) continue;
+    if (text.includes("tx('" + val.replace(/'/g, "\\'") + "'") || text.includes('tx("' + val + '"')) continue;
+    englishStrings++;
+  }
+  for (const m of text.matchAll(/>([A-Za-z][^<>{}\n]{2,80})</g)) {
     const raw = m[1].trim();
     if (!phraseKeys.has(raw)) continue;
     if (text.includes("tx('" + raw.replace(/'/g, "\\'") + "'") || text.includes('tx("' + raw + '"')) continue;
@@ -127,8 +133,8 @@ const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baseli
 if (!baseline) {
   fs.writeFileSync(baselinePath, JSON.stringify({englishStrings}, null, 2) + '\n');
   console.log('wrote baseline', englishStrings);
-} else if (englishStrings > baseline.englishStrings) {
-  console.error('hardcoded English grew', baseline.englishStrings, '->', englishStrings);
+} else if (englishStrings !== baseline.englishStrings) {
+  console.error('hardcoded English is', englishStrings, 'baseline', baseline.englishStrings);
   fail++;
 } else console.log('english literals', englishStrings, 'baseline', baseline.englishStrings);
 if (fail) { console.error('check-i18n failed', fail); process.exit(1); }

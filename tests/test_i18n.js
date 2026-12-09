@@ -78,5 +78,7 @@ assert.strictEqual(movedZh[0].start, 15 * 60);
 const appClock = require('fs').readFileSync(require('path').join(__dirname, '../js/app.js'), 'utf8');
 const clockText = appClock.slice(appClock.indexOf('function clockText'), appClock.indexOf('function tx'));
 assert.ok(!/zh-Hans/.test(clockText), 'clockText stays an English data format');
+const baselineFile = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../tools/i18n-baseline.json'), 'utf8'));
+assert.strictEqual(baselineFile.englishStrings, 5141, 'i18n baseline is pinned; bumping the json alone does not pass');
 require('child_process').execFileSync(process.execPath, ['tools/check-i18n.cjs'], {stdio: 'inherit'});
 console.log('PASS i18n negotiate, fallback, plural, time, temperature, distance and Chinese edits');
