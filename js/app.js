@@ -139,10 +139,10 @@
         var image=dest.id==='custom'?'images/hero.jpg':'images/'+dest.id+'.jpg';
         var visual=state.answers.templateOahu&&dest.id==='oahu'?'':photo(image, p.title, 'banner-photo');
         if(visual){ var bid=image.split('/').pop().replace('.jpg',''); var bc=window.PHOTO_CREDITS.find(function(c){return c.id===bid;}); visual+='<div class="banner-credit">'+creditHTML(bc)+'</div>'; }
-        return'<header class="plan-header">'+visual+'<div class="plan-title">'+(tripConfirmed(currentTrip())?'<div class="eyebrow">YOUR NEXT CHAPTER, ALL PLANNED</div>':'')+'<div class="plan-heading-row">'+heading(esc(p.title), '')+shareMenuHTML()+'</div><p class="muted plan-meta" data-testid="plan-meta">'+esc(p.meta)+(state.shared?'':' <button type="button" class="text-link" data-testid="trip-length">Change dates</button>')+'</p><form class="trip-length-form" data-testid="trip-length-form" hidden><label>Start<input type="date" name="start" value="'+esc(state.answers.start||p.start||'')+'" required></label><label>End<input type="date" name="end" value="'+esc(state.answers.end||p.end||'')+'" required></label><button class="outline" data-testid="trip-length-save">Save</button></form>'+stayLine(p)+'<small class="local-times" data-testid="time-diff">'+esc(timeDiffLine())+'</small>'+(flightEstimateLine()?'<small class="local-times" data-testid="flight-estimate">'+esc(flightEstimateLine())+'</small>':'')+originAsk()+hotelForm()+'<div class="draft-confirm-row plan-actions">'+planPrimaryHTML()+'</div>'+planLinksHTML()+'</div></header>';
+        return'<header class="plan-header">'+visual+'<div class="plan-title">'+(tripConfirmed(currentTrip())?'<div class="eyebrow">YOUR NEXT CHAPTER, ALL PLANNED</div>':'')+'<div class="plan-heading-row">'+heading(esc(tx(p.title)), '')+shareMenuHTML()+'</div><p class="muted plan-meta" data-testid="plan-meta">'+esc(p.meta)+(state.shared?'':' <button type="button" class="text-link" data-testid="trip-length">'+tx('Change dates')+'</button>')+'</p><form class="trip-length-form" data-testid="trip-length-form" hidden><label>Start<input type="date" name="start" value="'+esc(state.answers.start||p.start||'')+'" required></label><label>End<input type="date" name="end" value="'+esc(state.answers.end||p.end||'')+'" required></label><button class="outline" data-testid="trip-length-save">Save</button></form>'+stayLine(p)+'<small class="local-times" data-testid="time-diff">'+esc(timeDiffLine())+'</small>'+(flightEstimateLine()?'<small class="local-times" data-testid="flight-estimate">'+esc(flightEstimateLine())+'</small>':'')+originAsk()+hotelForm()+'<div class="draft-confirm-row plan-actions">'+planPrimaryHTML()+'</div>'+planLinksHTML()+'</div></header>';
     }
     function shareMenuHTML() {
-        return '<div class="share-controls"><button type="button" data-testid="share-menu-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="plan-share-menu"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>Share</button><div id="plan-share-menu" data-testid="share-menu" role="menu" aria-label="Share" hidden>'+[['Print / Save as PDF','print-plan'],['Copy as text','copy'],['Share link','share-link'],['Download calendar','download-ics'],['Invite friends','invite-friends']].map(function(item){var wrapper=item[1]==='print-plan'?'print':item[1]==='share-link'?'share':'';return (wrapper?'<span data-testid="'+wrapper+'">':'')+btn(item[0],item[1],'','role="menuitem" tabindex="-1"')+(wrapper?'</span>':'');}).join('')+'</div></div>';
+        return '<div class="share-controls"><button type="button" data-testid="share-menu-toggle" aria-haspopup="menu" aria-expanded="false" aria-controls="plan-share-menu"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg>'+tx('Share')+'</button><div id="plan-share-menu" data-testid="share-menu" role="menu" aria-label="Share" hidden>'+[['Print / Save as PDF','print-plan'],['Copy as text','copy'],['Share link','share-link'],['Download calendar','download-ics'],['Invite friends','invite-friends']].map(function(item){var wrapper=item[1]==='print-plan'?'print':item[1]==='share-link'?'share':'';return (wrapper?'<span data-testid="'+wrapper+'">':'')+btn(tx(item[0]),item[1],'','role="menuitem" tabindex="-1"')+(wrapper?'</span>':'');}).join('')+'</div></div>';
     }
     var shareMenuCleanup;
     function bindShareMenu() {
@@ -171,17 +171,17 @@
         shareMenuCleanup=function(){document.removeEventListener('click',outside);document.removeEventListener('keydown',keys,true);};
     }
     // One quiet hotel line; booking/editing the hotel lives in the ⋯ More sheet.
-    function stayLine(p){var local=state.answers.mode==='local',unsure=!local&&state.answers.stayUnsure,find=!local&&(!state.answers.stay||state.answers.stayUnsure)?' · '+partnerLink('booking','',false,'Find a hotel','find-hotel'):'';var name=unsure?'':(state.shared?esc(p.stay):'<button type="button" class="text-link" data-testid="stay-edit">'+esc(p.stay)+'</button>');return '<p class="plan-stay">'+icon('hotel')+' '+(unsure?'<span data-testid="stay-later-note">Planning around '+esc(window.GoNowJetlag.center(Engine.matchDestination(state.answers.destination)))+' for now</span>':'Staying: '+name)+find+'</p>';}
-    function hotelForm(){if(state.answers.mode==='local')return '';return '<form class="trip-hotel-form" data-testid="trip-hotel-form" hidden><label>Hotel name<input data-testid="trip-hotel-name" value="'+esc(state.answers.stay)+'" required></label><button data-testid="trip-hotel-save">Save</button><button type="button" data-testid="trip-hotel-cancel">Cancel</button></form>';}
+    function stayLine(p){var local=state.answers.mode==='local',unsure=!local&&state.answers.stayUnsure,find=!local&&(!state.answers.stay||state.answers.stayUnsure)?' · '+partnerLink('booking','',false,tx('Find a hotel'),'find-hotel'):'';var full=String(p.stay||''),bits=full.split(' · '),hotel=bits[0],addr=bits.slice(1).join(' · ');var shown=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?tx(hotel):full;var name=unsure?'':(state.shared?esc(shown):'<button type="button" class="text-link" data-testid="stay-edit" title="'+esc(addr||full)+'">'+esc(shown)+'</button>');return '<p class="plan-stay">'+icon('hotel')+' '+(unsure?'<span data-testid="stay-later-note">'+tx('Planning around')+' '+esc(window.GoNowJetlag.center(Engine.matchDestination(state.answers.destination)))+' '+tx('for now')+'</span>':tx('Staying:')+' '+name)+find+'</p>';}
+    function hotelForm(){if(state.answers.mode==='local')return '';return '<form class="trip-hotel-form" data-testid="trip-hotel-form" hidden><label>'+tx('Hotel name')+'<input data-testid="trip-hotel-name" value="'+esc(state.answers.stay)+'" required></label><button data-testid="trip-hotel-save">'+tx('Save')+'</button><button type="button" data-testid="trip-hotel-cancel">'+tx('Cancel')+'</button></form>';}
     function hotelControls(){if(state.answers.mode==='local')return '';return '<button type="button" data-testid="trip-add-hotel">'+(state.answers.stayUnsure||!state.answers.stay?'Add your hotel':'Edit your hotel')+'</button>';}
     // Secondary trip actions, one tap away: Edit picks (added by bindPlanPrep), answers, edits, tracking, hotel.
     // One primary action: Confirm plan on a draft, Trip prep once confirmed (none on a shared read-only view).
-    function planPrimaryHTML(){if(state.shared)return '';return tripConfirmed(currentTrip())?btn('Trip prep · '+(prepRemaining()?prepRemaining()+' left':'All set'),'trip-prep-button','prep-header'):'<span class="badge">Draft</span>'+btn('Confirm plan','confirm-plan','primary');}
+    function planPrimaryHTML(){if(state.shared)return '';return tripConfirmed(currentTrip())?btn(tx('Trip prep')+' · '+(prepRemaining()?prepRemaining()+' '+tx('left'):tx('All set')),'trip-prep-button','prep-header'):'<span class="badge">'+tx('Draft')+'</span>'+btn(tx('Confirm plan'),'confirm-plan','primary');}
     function planLinksHTML(){
         var links=[];
-        if(!state.shared&&(isPickPlan(state.plan)||curatedCatalog()))links.push(btn('Edit picks','edit-picks','text-link'));
-        links.push(btn('Change my answers','change-answers','text-link'));
-        links.push(btn('Reset my edits','reset-edits','text-link'));
+        if(!state.shared&&(isPickPlan(state.plan)||curatedCatalog()))links.push(btn(tx('Edit picks'),'edit-picks','text-link'));
+        links.push(btn(tx('Change my answers'),'change-answers','text-link'));
+        links.push(btn(tx('Reset my edits'),'reset-edits','text-link'));
         return '<p class="plan-links" data-testid="plan-links">'+links.join('<span class="plan-link-sep" aria-hidden="true"> · </span>')+'</p>';
     }
     var planMoreCleanup;
@@ -260,7 +260,7 @@
     }
     function sources(urls) {
         if(!urls||!urls.length)return'';
-        return'<span class="sources">Sources: '+urls.map(function(u, i) {
+        return'<span class="sources">'+tx('Sources:')+' '+urls.map(function(u, i) {
             var host;
             try {
                 host=new URL(u).hostname.replace('www.', '');
@@ -551,14 +551,14 @@
     }
     function wellnessPicker(){
         var a=state.answers;
-        return '<fieldset data-topic="pace" data-testid="pace-picker"><legend>What pace feels right for you?</legend><p class="muted">Change it any time.</p><div class="pace-options">'+[['gentle','Gentle','Easy walks, stretching, yoga and meditation.'],['active','Active','Jogs, hikes and classes a few times a week.'],['athlete','Athlete','Long runs, rides and strength sessions.'],['unsure',"Not sure? We&#39;ll adjust",'We will start in the middle.']].map(function(o){return '<label class="pace-option"><input type="radio" name="wellness-level" data-testid="pace-option" data-value="'+o[0]+'" value="'+o[0]+'" '+(a.level===o[0]?'checked':'')+'><span><strong>'+o[1]+'</strong><small>'+o[2]+'</small></span></label>';}).join('')+'</div></fieldset><fieldset data-topic="activities"><legend>What would you love to do?</legend><div class="activity-chips">'+['Walking','Pilates','Yoga','Meditation','Running','Hiking','Cycling','Strength','Swimming'].map(function(name){return '<button type="button" data-testid="activity-chip" data-value="'+name.toLowerCase()+'" aria-pressed="'+(a.activities||[]).includes(name.toLowerCase())+'">'+name+'</button>';}).join('')+'</div></fieldset>';
+        return '<fieldset data-topic="pace" data-testid="pace-picker"><legend>'+tx('What pace feels right for you?')+'</legend><p class="muted">'+tx('Change it any time.')+'</p><div class="pace-options">'+[['gentle','Gentle','Easy walks, stretching, yoga and meditation.'],['active','Active','Jogs, hikes and classes a few times a week.'],['athlete','Athlete','Long runs, rides and strength sessions.'],['unsure',"Not sure? We'll adjust",'We will start in the middle.']].map(function(o){return '<label class="pace-option"><input type="radio" name="wellness-level" data-testid="pace-option" data-value="'+o[0]+'" value="'+o[0]+'" '+(a.level===o[0]?'checked':'')+'><span><strong>'+tx(o[1])+'</strong><small>'+tx(o[2])+'</small></span></label>';}).join('')+'</div></fieldset><fieldset data-topic="activities"><legend>'+tx('What would you love to do?')+'</legend><div class="activity-chips">'+['Walking','Pilates','Yoga','Meditation','Running','Hiking','Cycling','Strength','Swimming'].map(function(name){return '<button type="button" data-testid="activity-chip" data-value="'+name.toLowerCase()+'" aria-pressed="'+(a.activities||[]).includes(name.toLowerCase())+'">'+tx(name)+'</button>';}).join('')+'</div></fieldset>';
     }
     function bindWellness(){
         view.querySelectorAll('[data-testid=pace-option]').forEach(function(el){el.onchange=function(){state.answers.level=el.value;save();};});
         view.querySelectorAll('[data-testid=activity-chip]').forEach(function(el){el.onclick=function(){var values=state.answers.activities||[];state.answers.activities=values.includes(el.dataset.value)?values.filter(function(v){return v!==el.dataset.value;}):values.concat(el.dataset.value);el.setAttribute('aria-pressed',String(state.answers.activities.includes(el.dataset.value)));save();};});
     }
     function modeSwitch(){
-        return '<div class="mode-switch" role="radiogroup" aria-label="Planning mode" data-topic="mode" data-testid="mode-switch">'+[['trip','Plan a trip'],['local','Out in my city']].map(function(o){var selected=state.answers.mode===o[0];return '<button type="button" role="radio" data-testid="mode-option" data-value="'+o[0]+'" aria-checked="'+selected+'" tabindex="'+(selected?'0':'-1')+'">'+o[1]+'</button>';}).join('')+'</div>';
+        return '<div class="mode-switch" role="radiogroup" aria-label="'+tx('Planning mode')+'" data-topic="mode" data-testid="mode-switch">'+[['trip','Plan a trip'],['local','Out in my city']].map(function(o){var selected=state.answers.mode===o[0];return '<button type="button" role="radio" data-testid="mode-option" data-value="'+o[0]+'" aria-checked="'+selected+'" tabindex="'+(selected?'0':'-1')+'">'+tx(o[1])+'</button>';}).join('')+'</div>';
     }
     function localFields(){
         return '<p class="muted">A healthy day or weekend out, close to home</p><label class="field-label" data-topic="city" for="local-city">Which city?</label><label class="destination-label"><input id="local-city" data-testid="local-city" placeholder="City" required value="'+esc(state.answers.localCity)+'"></label><div id="local-city-error" role="alert"></div><fieldset data-topic="length" data-testid="local-length"><legend>How long do you have?</legend><div class="local-length-options">'+[['half','Half day'],['full','Full day'],['weekend','Weekend']].map(function(o){return '<label><input type="radio" name="local-length" data-value="'+o[0]+'" value="'+o[0]+'" '+(state.answers.localLength===o[0]?'checked':'')+'>'+o[1]+'</label>';}).join('')+'</div></fieldset>'+btn('Start planning','local-start','primary');
@@ -640,7 +640,7 @@
         migrateLegacyTrip();
         var trips=readTrips();
         if(trips.length&&!newTripFlow){dashboard(trips);return;}
-        view.innerHTML='<div class="shell home-screen" data-testid="home-screen"><div class="wellness-hero"><section class="intro"><p class="eyebrow">WELLNESS IS THE NEW LUXURY</p>'+heading('Come home better than you left.','Beautifully planned days that make room for movement, calm and sleep.')+photo('images/activity-lanikai.jpg','Morning light on the coast','hero-photo home-banner')+modeSwitch()+wellnessPicker()+(state.answers.mode==='local'?localFields():'<label class="field-label" data-topic="destination" for="home-destination">Where would you like to go?</label><label class="destination-label"><input id="home-destination" data-testid="home-destination" placeholder="City, region or country" value="'+esc(state.answers.destination)+'"></label><p id="home-dest-error" class="error" role="alert"></p>'+'<div class="row">'+btn('Start planning','start-new-trip','primary')+'</div>')+'<p data-testid="storage-note" class="footer-note"><span data-save-summary="home">Saved on this device. Sign in to sync.</span></p></section>'+''+'</div>'+(trips.length?btn('← Your trips','back-dashboard','outline'):'<p class="muted">First visit — no saved trips yet.</p>')+'<div class="demo"><strong>A little inspiration: Oahu</strong><p>Nov 25–29 · couple, ages 18 and 19.</p>'+btn('Open the Oahu sample ↗','demo-oahu','outline')+'</div></div>';
+        view.innerHTML='<div class="shell home-screen" data-testid="home-screen"><div class="wellness-hero"><section class="intro"><p class="eyebrow">'+tx('WELLNESS IS THE NEW LUXURY')+'</p>'+heading(tx('Come home better than you left.'),tx('Beautifully planned days that make room for movement, calm and sleep.'))+photo('images/activity-lanikai.jpg','Morning light on the coast','hero-photo home-banner')+modeSwitch()+wellnessPicker()+(state.answers.mode==='local'?localFields():'<label class="field-label" data-topic="destination" for="home-destination">Where would you like to go?</label><label class="destination-label"><input id="home-destination" data-testid="home-destination" placeholder="City, region or country" value="'+esc(state.answers.destination)+'"></label><p id="home-dest-error" class="error" role="alert"></p>'+'<div class="row">'+btn('Start planning','start-new-trip','primary')+'</div>')+'<p data-testid="storage-note" class="footer-note"><span data-save-summary="home">Saved on this device. Sign in to sync.</span></p></section>'+''+'</div>'+(trips.length?btn('← Your trips','back-dashboard','outline'):'<p class="muted">First visit — no saved trips yet.</p>')+'<div class="demo"><strong>'+tx('A little inspiration: Oahu')+'</strong><p>'+tx('Nov 25–29 · couple, ages 18 and 19.')+'</p>'+btn('Open the Oahu sample ↗','demo-oahu','outline')+'</div></div>';
         on('back-dashboard',function(){newTripFlow=false;home();});
         bindWellness();
         bindMode();
@@ -904,7 +904,7 @@
         state.viewing='live';
         state.edits=read(KEY+'edits:'+state.plan.id, state.edits||{});
         var dirty=draftDirty();
-        view.innerHTML='<div class="shell draft-screen" data-testid="draft-screen">'+heading('Draft', esc(state.plan.title))+'<p>'+esc(state.answers.destination||'')+' · '+esc(dateLabel(state.answers.start||state.plan.start))+' – '+esc(dateLabel(state.answers.end||state.plan.end))+'</p><p data-testid="storage-note"><span data-save-summary>Saved on this device</span><span hidden>Edits stay in the draft until you generate.</span></p>'+(dirty?'<p class="banner" data-testid="changes-pending">Changes not yet generated</p>':'')+'<div class="row">'+btn('Generate my plan','generate-plan','primary')+btn('Activities','tray-toggle','outline','aria-expanded="false" aria-controls="activity-tray"')+btn('Home','draft-home','')+'</div><section class="db-root db-dock" data-testid="db-root" aria-label="Draft days"></section></div>';
+        view.innerHTML='<div class="shell draft-screen" data-testid="draft-screen">'+heading('Draft', esc(state.plan.title))+'<p>'+esc(state.answers.destination||'')+' · '+esc(dateLabel(state.answers.start||state.plan.start))+' – '+esc(dateLabel(state.answers.end||state.plan.end))+'</p><p data-testid="storage-note"><span data-save-summary>'+tx('Saved on this device')+'</span><span hidden>Edits stay in the draft until you generate.</span></p>'+(dirty?'<p class="banner" data-testid="changes-pending">Changes not yet generated</p>':'')+'<div class="row">'+btn('Generate my plan','generate-plan','primary')+btn('Activities','tray-toggle','outline','aria-expanded="false" aria-controls="activity-tray"')+btn('Home','draft-home','')+'</div><section class="db-root db-dock" data-testid="db-root" aria-label="Draft days"></section></div>';
         var db=view.querySelector('.db-root');
         var ctx=builderContext();
         ctx.plan=state.plan;
@@ -1459,11 +1459,11 @@
         if(!window.GoNowAI||state.shared||state.viewing==='finished')return '';
         if(window.goNowAccount&&window.goNowAccount.group&&!window.goNowAccount.owner())return '';
         var picks=/-picks-/.test(p.id||'')&&!!pickCatalog(),st=GoNowAI.status();
-        var line=p.ai&&p.ai.note?'Planned with AI · '+p.ai.note:st.line,intro=false;
+        var line=p.ai&&p.ai.note?tx('Planned with AI')+' · '+p.ai.note:tx(st.line),intro=false;
         try{intro=!localStorage.getItem(KEY+'ai-intro');}catch(e){}
         return '<section class="ai-bar'+(intro?' ai-intro':'')+'" data-testid="ai-bar" aria-label="Change your plan with AI">'
-            +'<div class="ai-head"><span class="ai-badge" aria-hidden="true">'+v2i('sparkle',22)+'</span><h3>Change your plan</h3><span class="ai-tag">AI</span></div>'
-            +'<div class="ai-pill"><label class="ai-ask"><span class="sr-only">Your change</span><input type="text" data-testid="ai-edit-input" autocomplete="off" maxlength="300" placeholder="Ask AI to change your plan…" enterkeyhint="send"></label>'
+            +'<div class="ai-head"><span class="ai-badge" aria-hidden="true">'+v2i('sparkle',22)+'</span><h3>'+tx('Change your plan')+'</h3><span class="ai-tag">AI</span></div>'
+            +'<div class="ai-pill"><label class="ai-ask"><span class="sr-only">'+tx('Your change')+'</span><input type="text" data-testid="ai-edit-input" autocomplete="off" maxlength="300" placeholder="'+tx('Ask AI to change your plan…')+'" enterkeyhint="send"></label>'
             +'<button type="button" class="ai-send" data-testid="ai-apply" aria-label="Apply change">'+v2i('arrow',20)+'</button></div>'
             +'<div class="ai-foot"></div>'
             +'<p class="ai-status" data-testid="ai-status" role="status" aria-live="polite">'+esc(line)+'</p></section>';
@@ -1484,6 +1484,12 @@
     function aiDescribe(ok){
         if(ok.length>1)return 'Made '+ok.length+' changes';
         var o=ok[0],title=GoNowAI.short(o.title,32);
+        var name=tx(title);
+        if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'){
+            if(o.type==='remove'||o.landed==null)return '已将 '+name+' 移到待定时间';
+            var whenZh=window.GoNowI18n.time(o.landed),dayZh=o.date!==o.from?dateLabel(o.date,{weekday:'short'})+' ':'';
+            return '已将 '+name+' 移到 '+dayZh+whenZh+(o.nudged?' · 最近的空档':o.overlap?' · 和另一项重叠':'');
+        }
         if(o.type==='remove')return 'Moved '+title+' to Needs a time';
         var when=o.landed==null?null:GoNowAI.clock(o.landed),day=o.date!==o.from?dateLabel(o.date,{weekday:'short'})+' ':'';
         return when?'Moved '+title+' to '+day+when+(o.nudged?' · nearest free time':o.overlap?' · overlaps a stop':''):'Moved '+title+' to Needs a time';
@@ -1517,7 +1523,7 @@
                 undo.type='button';undo.className='ai-undo';undo.dataset.testid='undo';undo.textContent='↶ Undo';
                 undo.onclick=function(){DayBuilder.restore(out.before);status.textContent='Change undone';};
                 status.append(undo);
-            }).catch(function(){var st=GoNowAI.status();status.textContent=st.state==='ready'?'AI didn’t answer · try a simpler change':st.line;}).then(done,done);
+            }).catch(function(){var st=GoNowAI.status();status.textContent=st.state==='ready'?tx('AI didn’t answer · try a simpler change'):tx(st.line);}).then(done,done);
         }
         apply.onclick=run;
         input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();run();}});
@@ -1542,7 +1548,7 @@
             var outdoor=stops.filter(function(i){return /outdoor|water|beach|hike|park/i.test(i.category||'');}).map(function(i){return i.title;});
             var tip=GoNowAI.wet(w)&&outdoor.length?'<p data-testid="weather-tip">Rain likely · consider moving '+esc(outdoor.slice(0,2).map(function(t){return GoNowAI.short(t,28);}).join(' or '))+'</p>':'';
             var open=node.querySelector('details')&&node.querySelector('details').open;
-            node.innerHTML='<details'+(open?' open':'')+'><summary>'+v2i(w.icon,16)+'<span>'+esc(GoNowAI.weatherLine(w))+'</span></summary><p>'+(w.kind==='forecast'?'Forecast':'Last year on this date · not a forecast')+' · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p>'+tip+'</details>';
+            node.innerHTML='<details'+(open?' open':'')+'><summary>'+v2i(w.icon,16)+'<span>'+esc(GoNowAI.weatherLine(w))+'</span></summary><p>'+(w.kind==='forecast'?tx('Forecast'):tx('Last year on this date · not a forecast'))+' · <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></p>'+tip+'</details>';
             node.hidden=false;
         });
     }
@@ -1863,12 +1869,14 @@
         if(it.pick&&it.photo)ITEM_PHOTOS[it.id]=it.photo;
         opts.photo=opts.photo&&['activity','meal','sight','rest'].includes(it.kind);
         var edit=state.edits.items&&state.edits.items[it.id]|| {}, title=edit.title||it.title, note=edit.note||'';
+        var showTitle=(edit.title||it.custom)?title:tx(title);
+        var showDesc=edit.desc!=null&&edit.desc!==''?edit.desc:(it.custom?it.desc:tx(it.desc||''));
         if(edit.swapped)it=Object.assign( {}, it,  {
             sources:[], bring:[], prep:[], tips:[], price:'', bestTime:'', bookable:false
         });
-        return'<article class="item '+esc(it.kind)+'">'+(['travel','flight'].includes(it.kind)?icon('transport'):'')+(opts.photo&&ITEM_PHOTOS[it.id]&&!edit.swapped&&!it.dietReplacement?photo(ITEM_PHOTOS[it.id], title, 'db-photo'):(opts.photo?'<p class="activity-fallback">'+icon('info')+' No verified activity photo.</p>':''))+'<div class="row" style="gap:5px">'+(it.requested?'<span class="badge">'+icon('info')+' You requested this</span>':'')+(it.kind==='meal'?'<span class="badge">Meal pick · '+(/hotel|Kahala|Plumeria|Veranda|Alan Wong|birthday dinner/i.test(title+' '+(it.desc||''))&&!/La Mer|Waikiki|Ala Moana|Kailua|Aunty Pat/i.test(title)?'Near hotel':'Local area')+'</span>':'')+'</div><h3>'+esc(title)+'</h3>'+(it.price?'<p><strong>approx. '+esc(it.price)+'</strong><small> · verify before booking</small></p>':'')+(it.bestTime?'<p><strong>Best at:</strong> '+esc(it.bestTime)+'</p>':'')+'<p>'+esc(edit.desc||it.desc)+'</p>'+dietTag(it)+personalNotes(it)+(note?'<p class="banner">Your note: '+esc(note, true)+'</p>':'')+sources(it.sources)+bookingLink(it)+(it.tips?it.tips.map(function(t) {
-            return'<a class="badge tip-chip" data-testid="activity-tip" href="'+esc(safeHref(t.url))+'" target="_blank" rel="noopener noreferrer">'+esc(t.sourceType)+' · '+esc(t.text)+' ↗</a>';
-        }).join(''):'')+(opts.noActions?'':'<div class="row"><details class="item-more"><summary aria-label="More actions for '+esc(title)+'">'+v2i('more',20)+'</summary>'+btn('Edit', 'item-edit', '', 'data-edit="'+esc(it.id)+'"')+btn('Swap', 'item-swap', '', 'data-swap="'+esc(it.id)+'"')+btn('Remove', 'item-remove', '', 'data-remove="'+esc(it.id)+'"')+'</details>'+(opts.noLock?'':btn((edit.locked||it.locked)?icon('lock'):icon('unlock'),'item-lock','icon-button','aria-label="'+((edit.locked||it.locked)?'Unlock ':'Lock ')+esc(title)+'" data-lock="'+esc(it.id)+'"'))+'</div><div id="edit-'+esc(it.id)+'"></div>')+(opts.travel&&it.travelToNext?'<p class="travel-chip db-next" data-testid="travel-chip">'+travelIcon(it.travelToNext)+' <strong>Getting to the next stop:</strong> '+esc(it.travelToNext)+'</p>':'')+'</article>';
+        return'<article class="item '+esc(it.kind)+'">'+(['travel','flight'].includes(it.kind)?icon('transport'):'')+(opts.photo&&ITEM_PHOTOS[it.id]&&!edit.swapped&&!it.dietReplacement?photo(ITEM_PHOTOS[it.id], title, 'db-photo'):(opts.photo?'<p class="activity-fallback">'+icon('info')+' '+tx('No verified activity photo.')+'</p>':''))+'<div class="row" style="gap:5px">'+(it.requested?'<span class="badge">'+icon('info')+' '+tx('You requested this')+'</span>':'')+(it.kind==='meal'?'<span class="badge">'+tx('Meal pick')+' · '+tx((/hotel|Kahala|Plumeria|Veranda|Alan Wong|birthday dinner/i.test(title+' '+(it.desc||''))&&!/La Mer|Waikiki|Ala Moana|Kailua|Aunty Pat/i.test(title)?'Near hotel':'Local area'))+'</span>':'')+'</div><h3>'+esc(showTitle)+'</h3>'+(it.price?'<p><strong>'+tx('approx.')+' '+esc(tx(it.price))+'</strong><small> '+tx('· verify before booking')+'</small></p>':'')+(it.bestTime?'<p><strong>'+tx('Best at:')+'</strong> '+esc(tx(it.bestTime))+'</p>':'')+'<p>'+esc(showDesc)+'</p>'+dietTag(it)+personalNotes(it)+(note?'<p class="banner">Your note: '+esc(note, true)+'</p>':'')+sources(it.sources)+bookingLink(it)+(it.tips?it.tips.map(function(t) {
+            return'<a class="badge tip-chip" data-testid="activity-tip" href="'+esc(safeHref(t.url))+'" target="_blank" rel="noopener noreferrer">'+esc(tx(t.sourceType))+' · '+esc(tx(t.text))+' ↗</a>';
+        }).join(''):'')+(opts.noActions?'':'<div class="row"><details class="item-more"><summary aria-label="More actions for '+esc(title)+'">'+v2i('more',20)+'</summary>'+btn('Edit', 'item-edit', '', 'data-edit="'+esc(it.id)+'"')+btn('Swap', 'item-swap', '', 'data-swap="'+esc(it.id)+'"')+btn('Remove', 'item-remove', '', 'data-remove="'+esc(it.id)+'"')+'</details>'+(opts.noLock?'':btn((edit.locked||it.locked)?icon('lock'):icon('unlock'),'item-lock','icon-button','aria-label="'+((edit.locked||it.locked)?'Unlock ':'Lock ')+esc(title)+'" data-lock="'+esc(it.id)+'"'))+'</div><div id="edit-'+esc(it.id)+'"></div>')+(opts.travel&&it.travelToNext?'<p class="travel-chip db-next" data-testid="travel-chip">'+travelIcon(it.travelToNext)+' <strong>'+tx('Getting to the next stop:')+'</strong> '+esc(tx(it.travelToNext))+'</p>':'')+'</article>';
     }
     function noteCount(count){return count+' '+(count===1?'note':'notes');}
     function dayBookings(items) {
@@ -2084,10 +2092,11 @@
             if(it.flight||/land at|arriv/i.test(raw))return (flyHome||/depart|return|flight\s*\(\s*add/i.test(raw))?'Fly home':'Arrival';
             if(/check[- ]?in/i.test(title))return 'Check in';
             if(/check[- ]?out/i.test(title))return 'Check out';
-            return title;
+            var full=tx(raw);
+            return full===raw?title:full.replace(/\s*[—–].*$/,'').replace(/\s*（[^）]*）/g,'').trim();
         }).filter(Boolean);
         named=named.filter(function(title,index){return named.indexOf(title)===index;}).slice(0,4);
-        if(named.length)return named.map(function(title){return window.GoNowI18n?window.GoNowI18n.phrase(title):title;}).join(', ');
+        if(named.length)return named.map(function(title){return tx(title);}).join(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?'、':', ');
         var fly=(items||[]).some(function(it){return it&&(it.flight||/airport|\bhnl\b|land at|depart/i.test(it.title||''));});
         if(fly)return state.plan&&state.plan.days&&day.date===state.plan.days[state.plan.days.length-1].date&&day.date!==state.plan.days[0].date?'Fly home':'Arrive';
         return '';
@@ -2096,8 +2105,8 @@
         var car=d.car||{},carText=[car.level,car.note].filter(function(v){return typeof v==='string'&&v.trim();}).map(function(v){return v.trim();}).join(' · ');
         var transfers=state.plan.id.startsWith('template-')&&d.items.length>1?'<div class="template-transfers">'+d.items.slice(0,-1).map(function(item,index){return '<p class="travel-chip" data-testid="travel-chip">'+esc(item.title)+' → '+esc(d.items[index+1].title)+': '+esc(item.travelToNext||'Local transfer — confirm route')+'</p>';}).join('')+'</div>':'';
         var hint=/uber|rideshare|taxi/i.test(carText)?'Uber':/not needed|no car/i.test(carText)?'No car':String(car.level||car.note||'Transfers').trim().split(/\s+/).slice(0,2).join(' ');
-        var info=carText||transfers?'<details data-testid="day-info"><summary><span class="day-info-chevron" aria-hidden="true">▸</span>Getting around · '+esc(hint)+'</summary>'+(carText?'<p>'+esc(carText)+'</p>':'')+transfers+'</details>':'';
-        var label=new Date(d.date+'T12:00:00').toLocaleDateString('en-US',  {
+        var aroundLabel='Getting around · '+hint;var aroundShown=(typeof GoNowI18n!=='undefined'&&GoNowI18n.lang==='zh-Hans')?tx('Getting around')+' · '+tx(hint):aroundLabel;var info=carText||transfers?'<details data-testid="day-info"><summary><span class="day-info-chevron" aria-hidden="true">▸</span>'+esc(aroundShown)+'</summary>'+(carText?'<p>'+esc(tx(carText))+'</p>':'')+transfers+'</details>':'';
+        var label=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?window.GoNowI18n.date(d.date,{weekday:'short',month:'short',day:'numeric'}):new Date(d.date+'T12:00:00').toLocaleDateString('en-US',  {
             weekday:'short', month:'short', day:'numeric'
         });
         var schedule=window.DayBuilder?window.DayBuilder.schedule():null;
@@ -2106,11 +2115,12 @@
         var next=days[days.findIndex(function(day){return day.date===d.date;})+1];
         var ringItems=schedule&&current?current.items:m.items;
         if(window.DayBuilder.withYours)ringItems=DayBuilder.withYours(ringItems,d.date);
-        return '<div class="day-head"><div class="day-title"><h2>Day '+(i+1)+' · '+label+'</h2>'+(daySubtitle(d,ringItems)?'<p>'+esc(daySubtitle(d,ringItems))+'</p>':'')+'<div class="day-weather" data-testid="day-weather" data-weather-date="'+esc(d.date)+'" hidden></div></div>'+paceDayHTML(d,ringItems,next&&next.items)+info+'</div>'+dayPeopleHTML(d,ringItems,next&&next.items)+(m.relaxed?'<div class="banner">Relaxed version: '+esc(d.relax)+'</div>':'')+(m.rain?'<div class="banner">'+icon('info')+' Rain backup: '+esc(d.rain)+'</div>':'');
+        var dayName=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?window.GoNowI18n.t('day.title',{n:i+1}):('Day '+(i+1));
+        return '<div class="day-head"><div class="day-title"><h2>'+dayName+' · '+label+'</h2>'+(daySubtitle(d,ringItems)?'<p>'+esc(daySubtitle(d,ringItems))+'</p>':'')+'<div class="day-weather" data-testid="day-weather" data-weather-date="'+esc(d.date)+'" hidden></div></div>'+paceDayHTML(d,ringItems,next&&next.items)+info+'</div>'+dayPeopleHTML(d,ringItems,next&&next.items)+(m.relaxed?'<div class="banner">'+tx('Relaxed version')+': '+esc(tx(d.relax))+'</div>':'')+(m.rain?'<div class="banner">'+icon('info')+' '+tx('Rain backup')+': '+esc(tx(d.rain))+'</div>':'');
     }
     function dayFooterHTML(d, i, m) {
         if(!d.relax&&!d.rain)return '';
-        return '<details class="day-options"><summary>Day options</summary><div class="day-footer row">'+(d.relax?'<label><input type="checkbox" data-testid="relax-toggle" data-relax="'+i+'" '+(m.relaxed?'checked':'')+'>Make this day more relaxing</label>':'')+(d.rain?'<label><input type="checkbox" data-testid="rain-toggle" data-rain="'+i+'" '+(m.rain?'checked':'')+'>Rain backup</label>':'')+'</div></details>';
+        return '<details class="day-options"><summary>'+tx('Day options')+'</summary><div class="day-footer row">'+(d.relax?'<label><input type="checkbox" data-testid="relax-toggle" data-relax="'+i+'" '+(m.relaxed?'checked':'')+'>'+tx('Make this day more relaxing')+'</label>':'')+(d.rain?'<label><input type="checkbox" data-testid="rain-toggle" data-rain="'+i+'" '+(m.rain?'checked':'')+'>'+tx('Rain backup')+'</label>':'')+'</div></details>';
     }
     function dayHTML(d, i) {
         var m=dayModel(d, i), items=m.items;
@@ -2203,7 +2213,7 @@
         }
         if(state.answers.mode!=='local'&&(state.answers.stayUnsure||state.answers.hotelEdited))applyStay();
         state.tab='plan';
-        view.innerHTML='<div class="shell">'+(state.viewing==='finished'?'<div data-testid="finished-banner"><p>Saved finished plan</p>'+(currentTrip()&&currentTrip().snapshot&&currentTrip().snapshot.weather?'<p data-testid="snapshot-weather">'+esc(currentTrip().snapshot.weather.label)+' '+esc(currentTrip().snapshot.weather.text)+'</p>':'')+'</div>':'')+planBanner(p)+planNotices(p)+'<div id="tab-content">'+(mergedPlan()?'':'<nav class="daynav" aria-label="Jump to day">'+p.days.map(function(d,i){return '<a href="#day-'+i+'" data-testid="day-nav-'+i+'">Day '+(i+1)+' · '+esc(dateLabel(d.date,{weekday:'short'})+' '+dateLabel(d.date,{day:'numeric'}))+'</a>';}).join('')+'</nav><div class="itinerary-days">'+p.days.map(dayHTML).join('')+'</div>')+'</div><p class="footer-note"><span data-save-summary>Saved on this device</span></p></div>';
+        view.innerHTML='<div class="shell">'+(state.viewing==='finished'?'<div data-testid="finished-banner"><p>Saved finished plan</p>'+(currentTrip()&&currentTrip().snapshot&&currentTrip().snapshot.weather?'<p data-testid="snapshot-weather">'+esc(currentTrip().snapshot.weather.label)+' '+esc(currentTrip().snapshot.weather.text)+'</p>':'')+'</div>':'')+planBanner(p)+planNotices(p)+'<div id="tab-content">'+(mergedPlan()?'':'<nav class="daynav" aria-label="Jump to day">'+p.days.map(function(d,i){return '<a href="#day-'+i+'" data-testid="day-nav-'+i+'">Day '+(i+1)+' · '+esc(dateLabel(d.date,{weekday:'short'})+' '+dateLabel(d.date,{day:'numeric'}))+'</a>';}).join('')+'</nav><div class="itinerary-days">'+p.days.map(dayHTML).join('')+'</div>')+'</div><p class="footer-note"><span data-save-summary>'+tx('Saved on this device')+'</span></p></div>';
         if(p.bookingIssues&&p.bookingIssues.length){
             view.querySelector('.shell').insertAdjacentHTML('afterbegin',p.bookingIssues.map(function(i){return '<p class="booking-issue" data-testid="booking-issue">'+(i.sampleReservation!==false&&i.reservation?'<span class="example-tag">Example</span> ':'')+esc(i.id==='lamer'?'La Mer':i.name.replace(/ Chinatown$/, ''))+' '+esc(PickScheduler.reason(i,state.answers).replace(/^Booked/,'booked'))+' <button class="outline" data-booking-fix="'+i.id+'">Fix</button></p>';}).join(''));
             view.querySelectorAll('[data-booking-fix]').forEach(function(b){b.onclick=function(){go('dates');};});
@@ -2250,8 +2260,8 @@
             go('dates');
         });
         on('reset-edits', function() {
-            showModal('Reset my edits?', 'Your itinerary changes will be cleared. Your packing list, ticks, quantities and added items stay.', [ {
-                text:'Reset edits', action:function() {
+            showModal(tx('Reset my edits?'), tx('Your itinerary changes will be cleared. Your packing list, ticks, quantities and added items stay.'), [ {
+                text:tx('Reset edits'), action:function() {
                     state.edits= {};
                     persistEdits();
                     planRender();
@@ -2472,7 +2482,7 @@
                     // The flight label already carries its clock; name it when there is no flight number.
                     time='';if(!/^[A-Z0-9]{2,3}\s?\d{1,4}\s·/.test(String(title)))title=(item.flightDirection==='return'||/departs/.test(title)?'Flight home · ':'Flight · ')+title;
                 } else if(item.start!=null&&item.end!=null) {
-                    time=item.end>item.start?window.DayBuilder.range(item.start, item.end):window.DayBuilder.clock(item.start);
+                    time=item.end>item.start?window.DayBuilder.clock(item.start)+'–'+window.DayBuilder.clock(item.end):window.DayBuilder.clock(item.start);
                 } else time=item.textTime||'';
                 return {id:item.id, title:title, desc:desc, time:time, start:start, end:end, kind:item.kind||(card&&card.kind), location:(card&&(card.location||card.address))||''};
             });
@@ -2728,7 +2738,7 @@
         var content=document.getElementById('tab-content');
         var selectedDay=window.DayBuilder&&DayBuilder.selectedDate&&DayBuilder.selectedDate();
         var mapDay=Math.max(0,state.plan.days.findIndex(function(d){return d.date===selectedDay;}));
-        content.insertAdjacentHTML('afterbegin','<div class="view-switch row" role="group" aria-label="Itinerary view">'+btn('List','view-list','outline','aria-pressed="'+!map+'"')+btn('Map','view-map','outline','aria-pressed="'+map+'"')+'</div><section id="treasure-map" class="treasure-map" data-testid="treasure-map" '+(!map?'hidden':'')+'><h2>Your day on the map</h2><div class="map-days" role="group" aria-label="Map day">'+state.plan.days.map(function(d,i){return btn('Day '+(i+1)+' · '+dateLabel(d.date,{weekday:'short',month:'short',day:'numeric'}),'map-day-select','outline','data-map-select="'+i+'" aria-pressed="'+(i===mapDay)+'"');}).join('')+'</div><p class="map-note" data-testid="map-fallback" hidden></p><div data-testid="trip-map" aria-label="Selected day itinerary map"></div><p data-testid="map-tile-error" role="status" hidden>Map tiles couldn&#39;t load. The route is still listed below.</p><ol class="map-stops" data-testid="map-stop-list"></ol></section>');
+        content.insertAdjacentHTML('afterbegin','<div class="view-switch row" role="group" aria-label="Itinerary view">'+btn(tx('List'),'view-list','outline','aria-pressed="'+!map+'"')+btn(tx('Map'),'view-map','outline','aria-pressed="'+map+'"')+'</div><section id="treasure-map" class="treasure-map" data-testid="treasure-map" '+(!map?'hidden':'')+'><h2>'+tx('Your day on the map')+'</h2><div class="map-days" role="group" aria-label="Map day">'+state.plan.days.map(function(d,i){return btn('Day '+(i+1)+' · '+dateLabel(d.date,{weekday:'short',month:'short',day:'numeric'}),'map-day-select','outline','data-map-select="'+i+'" aria-pressed="'+(i===mapDay)+'"');}).join('')+'</div><p class="map-note" data-testid="map-fallback" hidden></p><div data-testid="trip-map" aria-label="Selected day itinerary map"></div><p data-testid="map-tile-error" role="status" hidden>Map tiles couldn&#39;t load. The route is still listed below.</p><ol class="map-stops" data-testid="map-stop-list"></ol></section>');
         var mapBox=get('trip-map');
         function stopClock(it, built){
             if(built&&it.start!=null&&it.end!=null&&window.DayBuilder)return DayBuilder.range(it.start,it.end);
@@ -2739,7 +2749,7 @@
             var list=get('map-stop-list'), fallback=get('map-fallback'), box=get('trip-map');
             var placed=groups.filter(function(g){return g.point;});
             var listed=placed.reduce(function(all,g){return all.concat(g.rows);},[]).slice().sort(function(a,b){return (a.number||99)-(b.number||99);});
-            list.innerHTML=listed.map(function(r){return '<li><button type="button" class="map-stop-jump" data-stop-no="'+(r.number||'')+'"><span class="map-stop-no">'+(r.number||'')+'</span><span><strong>'+esc(r.title)+'</strong><small>'+esc(r.time||'')+'</small></span></button></li>';}).join('');
+            list.innerHTML=listed.map(function(r){return '<li><button type="button" class="map-stop-jump" data-stop-no="'+(r.number||'')+'"><span class="map-stop-no">'+(r.number||'')+'</span><span><strong>'+esc(tx(r.title))+'</strong><small>'+esc(visTime(r))+'</small></span></button></li>';}).join('');
             list.onclick=function(ev){var btn=ev.target.closest('[data-stop-no]');if(!btn||!leafletMap)return;var num=btn.getAttribute('data-stop-no');var pins=[].slice.call(leafletMap.getContainer().querySelectorAll('.leaflet-marker-icon'));var pin=pins.find(function(p){return (' '+p.textContent.replace(/\s+/g,' ').trim()+' ').indexOf(' '+num+' ')>=0;});if(!pin||!pinLayer)return;var marker=null;pinLayer.eachLayer(function(layer){if(layer.getElement&&layer.getElement()===pin)marker=layer;});if(!marker)return;var mapEl=get('trip-map');if(mapEl)mapEl.scrollIntoView({block:'center',behavior:'smooth'});leafletMap.panTo(marker.getLatLng(),{animate:false});function showPage(){var popup=marker.getPopup(),el=popup&&popup.getElement(),content=el&&el.querySelector('.leaflet-popup-content');if(!content)return;var stop=content.querySelector('.map-pop-stop[data-stop-no="'+num+'"]');if(!stop)return;var pages=content._gonowPages||[],at=pages[Number(stop.dataset.page)||0];if(!at)return;content._gonowLock=true;content.style.height=at.height+'px';content.scrollTop=at.start;content._gonowLock=false;};if(marker.getPopup()&&marker.getPopup().isOpen())showPage();else{leafletMap.once('popupopen',showPage);marker.openPopup();}};
             fallback.hidden=!note;
             fallback.textContent=note||'';
@@ -2978,7 +2988,7 @@
             var tilts=[-3,2,-1,3,-2];
             screenClusters(pinStops).forEach(function(c){
                 var pinText=c.label||String(c.rows[0]&&c.rows[0].number||'');
-                var popup=c.rows.map(function(r){return '<div class="map-pop-stop" data-stop-no="'+(r.number||'')+'">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(r.title)+'</strong>'+(r.time?'<small>'+esc(r.time)+'</small>':'')+'</div>';}).join('');
+                var popup=c.rows.map(function(r){return '<div class="map-pop-stop" data-stop-no="'+(r.number||'')+'">'+(r.number?'<span class="map-pop-no">'+r.number+'</span> ':'')+'<strong>'+esc(tx(r.title))+'</strong>'+(visTime(r)?'<small>'+esc(visTime(r))+'</small>':'')+'</div>';}).join('');
                 var mapSize=leafletMap.getSize();
                 var maxW=Math.min(280, Math.max(120, (mapSize.x||280)-110));
                 var maxH=Math.max(160, (mapSize.y||320)-72);
@@ -3149,7 +3159,9 @@
     }
     // A member's day-plan edits (order, tray, hand-set times) go to the group as small changes; the owner folds them in.
     function GC(){return window.GoNowCloud||{shareable:function(t){return t;},dropDead:function(b){return b;},noteTombstones:function(t){return t;}};}
-    function clockText(m){if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.time(m);var h=Math.floor(m/60)%24,mm=m%60;return ((h%12)||12)+':'+(mm<10?'0':'')+mm+' '+(h<12?'AM':'PM');}
+    function clockText(m){var h=Math.floor(m/60)%24,mm=m%60;return ((h%12)||12)+':'+(mm<10?'0':'')+mm+' '+(h<12?'AM':'PM');}
+    function tx(s){var I=window.GoNowI18n;if(!I||I.lang!=='zh-Hans'||s==null)return s;return I.phrase(s);}
+    function visTime(r){var I=window.GoNowI18n;if(I&&I.lang==='zh-Hans'&&r&&r.start!=null&&r.end!=null)return I.timeRange(r.start,r.end);return r&&r.time||'';}
     // Only a person's own edits count: saves from re-rendering or adopting the group copy never become group changes.
     var lastUserInput=0;['pointerdown','keydown','drop','touchend'].forEach(function(t){document.addEventListener(t,function(){lastUserInput=Date.now();},true);});
     function memberEdits(trip,prev,next){var acct=window.goNowAccount;if(applyingGroup||!acct||!acct.groupFor||!acct.user||Date.now()-lastUserInput>4000)return;var g=acct.groupFor(trip.id);if(!g||g.ownerId===acct.user.uid||!next||!next.days)return;

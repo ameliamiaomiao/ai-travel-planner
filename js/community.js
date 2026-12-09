@@ -50,13 +50,14 @@ function create(app){
  function mine(p){const u=user();return !!(u&&!p.example&&p.ownerId===u.uid);}
  let query='';
  const TABS=[['all','For you'],['trip','Trips'],['checkin','Food']];
+ const tx=s=>{const I=root.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;};
  function community(view){
   if(!TABS.some(([k])=>k===tab))tab='all';
   const q=query.trim().toLowerCase();
   const list=all().concat(examples?MOCK.map(p=>Object.assign({example:true},p)):[]).filter(p=>tab==='all'||p.kind===tab).filter(p=>!q||[p.title,p.destination,p.line,p.note].join(' ').toLowerCase().includes(q));
-  view.innerHTML='<section class="shell community-page cx-page" data-testid="community-page"><h1 tabindex="-1" id="step-title">Community</h1><p class="muted cx-note">Design preview · cards marked Example use sample data.</p>'+
-   '<label class="cx-search"><span class="sr-only">Search community</span><input type="search" data-testid="community-search" placeholder="Search trips, cities, food" value="'+esc(query)+'"></label>'+
-   '<div class="community-tabs cx-tabs" role="tablist">'+TABS.map(([k,l])=>'<button role="tab" data-testid="community-tab-'+(k==='all'?'foryou':k)+'" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'+
+  view.innerHTML='<section class="shell community-page cx-page" data-testid="community-page"><h1 tabindex="-1" id="step-title">'+esc(tx('Community'))+'</h1><p class="muted cx-note">'+esc(tx('Design preview · cards marked Example use sample data.'))+'</p>'+
+   '<label class="cx-search"><span class="sr-only">'+esc(tx('Search community'))+'</span><input type="search" data-testid="community-search" placeholder="'+esc(tx('Search trips, cities, food'))+'" value="'+esc(query)+'"></label>'+
+   '<div class="community-tabs cx-tabs" role="tablist">'+TABS.map(([k,l])=>'<button role="tab" data-testid="community-tab-'+(k==='all'?'foryou':k)+'" aria-selected="'+(tab===k)+'" data-tab="'+k+'">'+esc(tx(l))+'</button>').join('')+'</div>'+
    (live()&&tab==='checkin'?'<button class="outline" data-testid="checkin-start">Check in at a restaurant</button>':'')+
    (posts===null?'<p class="muted" data-testid="community-loading">Loading…</p>':'')+(status==='offline'&&posts!==null?'<p class="muted" data-testid="community-offline">Showing examples. Couldn’t reach the community right now.</p>':'')+
    '<div class="community-grid cx-feed" data-testid="community-grid">'+list.map(card).join('')+'</div>'+(posts!==null&&!list.length?'<p class="muted">Nothing shared yet.</p>':'')+

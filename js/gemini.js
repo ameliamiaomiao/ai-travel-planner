@@ -163,7 +163,7 @@ function target(spec,dates){
  return date||start!=null?{date,start}:null;
 }
 function zhFind(text,items){
- const hits=(items||[]).map(i=>{const names=[i.titleZh,i.title].filter(Boolean);const n=names.find(name=>name&&text.includes(name));return n?{i,n}:null;}).filter(Boolean).sort((a,b)=>b.n.length-a.n.length);
+ const hits=(items||[]).map(i=>{const names=[i.titleShort,i.titleZh,i.placeZh].filter(Boolean);const n=names.filter(name=>text.includes(name)).sort((a,b)=>b.length-a.length)[0];return n?{i,n}:null;}).filter(Boolean).sort((a,b)=>b.n.length-a.n.length);
  return hits.length?hits[0].i:null;
 }
 function zhWhen(spec,dates){

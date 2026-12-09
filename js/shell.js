@@ -36,7 +36,7 @@ function update(){
   let bar = view.querySelector('[data-testid=start-over]');
   if (want && !bar) {
     const host = view.querySelector('.shell') || view.firstElementChild || view;
-    host.insertAdjacentHTML('afterbegin', '<div class="flow-tools"><button type="button" class="text-button" data-testid="start-over">Start over</button></div>');
+    host.insertAdjacentHTML('afterbegin', '<div class="flow-tools"><button type="button" class="text-button" data-testid="start-over">'+(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?window.GoNowI18n.phrase('Start over'):'Start over')+'</button></div>');
     bar = view.querySelector('[data-testid=start-over]');
     bar.onclick = () => confirmBox.showModal();
   } else if (!want && bar) bar.closest('.flow-tools').remove();

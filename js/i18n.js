@@ -9,6 +9,7 @@
   var warned = new Set();
   var listeners = [];
   var explicit = false;
+  var urlLocked = false;
 
   function metaOf(tag) {
     return (locales[tag] && locales[tag].meta) || (locales.en && locales.en.meta) || {htmlLang: 'en', intl: 'en-US', speech: 'en-US', aiName: 'English', dir: 'ltr', name: 'English', short: 'EN'};
@@ -153,11 +154,6 @@
     var km = n * 1.60934;
     return (km >= 10 ? Math.round(km) : Math.round(km * 10) / 10) + ' 公里';
   }
-  function skipNode(el) {
-    if (!el || el.nodeType !== 1) return false;
-    if (el.closest && el.closest('[data-user-content],script,style,textarea')) return true;
-    return false;
-  }
   var PATTERNS = [
     [/^Walk · (\d+) min$/, '步行 · $1 分钟'],
     [/^Uber · (\d+) min$/, 'Uber · $1 分钟'],
@@ -204,86 +200,6 @@
     [/^↶ Undo$/, '↶ 撤销'],
     [/^Change undone$/, '已撤销这次修改']
   ];
-  function localizeText(s) {
-    var next = phrase(s);
-    if (next !== s) return next;
-    if (lang === 'zh-Hans') {
-      var trimmed = s.replace(/\s+/g, ' ').trim();
-      for (var p = 0; p < PATTERNS.length; p++) {
-        if (PATTERNS[p][0].test(trimmed)) return trimmed.replace(PATTERNS[p][0], PATTERNS[p][1]);
-      }
-      var bag = phrases[lang] || {};
-      var keys = Object.keys(bag).filter(function (k) { return k.length >= 20 && bag[k] && bag[k] !== k; }).sort(function (a, b) { return b.length - a.length; });
-      var woven = trimmed;
-      keys.forEach(function (k) { if (woven.indexOf(k) >= 0) woven = woven.split(k).join(bag[k]); });
-      var bits = [
-        ['Locked time — unlock to move', '已锁定时间——解锁后才能移动'],
-        ['Locked booking — times are fixed', '已锁定预订——时间不能改'],
-        ['Last year on this date · not a forecast', '去年的这一天 · 不是预报'],
-        ['· verify before booking', ' · 预订前请再核对'],
-        ['No verified activity photo.', '没有经过核对的活动照片。'],
-        ['Meal pick · Local area', '用餐选择 · 附近'],
-        ['Meal pick · Near hotel', '用餐选择 · 酒店附近'],
-        ['Edit time:', '修改时间：'],
-        ['Details for ', '详情：'],
-        ['Move up ', '上移 '],
-        ['Move down ', '下移 '],
-        ['More actions for ', '更多操作：'],
-        ['Unlock time — ', '解锁时间——'],
-        ['Unlock time', '解锁时间'],
-        ['Speak your change', '说出你的修改'],
-        ['Apply change', '应用修改'],
-        ['Ask AI to change your plan…', '让 AI 调整你的计划…'],
-        ['Change your plan with AI', '用 AI 调整你的计划'],
-        [' with AI', ''],
-        [' to ', ' 到 '],
-        ['GoNow home', 'GoNow 首页'],
-        ['Choose add-own-start', '选择开始时间'],
-        ['Choose add-own-end', '选择结束时间'],
-        ['Lock ', '锁定 '],
-        ['Remove from day ', '从这一天移除 '],
-        ['Choose time', '选择时间'],
-        ['Diamond Head', '钻石头山'],
-        ['Twin Fin, 2570 Kalākaua (Kualoa shuttle stop)', '双鳍餐厅，卡拉卡乌阿大道2570号（库阿洛亚班车站）'],
-        ['Kualoa Ranch', '库阿洛亚牧场'],
-        ['Kahala palms', '卡哈拉椰树'],
-        ['the Kahala', '卡哈拉'],
-        ['Walk ~10 min', '步行约10分钟'],
-        ['Walk ~5 min', '步行约5分钟']
-      ];
-      var out = woven;
-      bits.forEach(function (pair) { if (out.indexOf(pair[0]) >= 0) out = out.split(pair[0]).join(pair[1]); });
-      if (/planned, goal/.test(out)) {
-        out = out.replace(/Sleep /g, '睡眠 ').replace(/Movement /g, '活动 ').replace(/Recovery /g, '恢复 ').replace(/ planned, goal /g, '，目标 ').replace(/ min/g, '分钟').replace(/, usual bedtime /g, '，通常睡觉 ');
-      }
-      if (out !== trimmed) return out;
-    }
-    if (lang !== 'zh-Hans') return s;
-    return s;
-  }
-  function localize(rootNode) {
-    var scope = rootNode || (typeof document !== 'undefined' ? document.body : null);
-    if (!scope || lang === 'en') return;
-    var walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT, null);
-    var node, batch = [];
-    while ((node = walker.nextNode())) batch.push(node);
-    batch.forEach(function (n) {
-      if (!n.parentElement || skipNode(n.parentElement)) return;
-      var raw = n.nodeValue;
-      if (!raw || !/[A-Za-z]{3}/.test(raw)) return;
-      var next = localizeText(raw);
-      if (next !== raw) n.nodeValue = next;
-    });
-    scope.querySelectorAll('[aria-label],[placeholder],[title]').forEach(function (el) {
-      if (skipNode(el)) return;
-      ['aria-label', 'placeholder', 'title'].forEach(function (attr) {
-        if (!el.hasAttribute(attr)) return;
-        var raw = el.getAttribute(attr);
-        var next = localizeText(raw);
-        if (next !== raw) el.setAttribute(attr, next);
-      });
-    });
-  }
   function phrase(text) {
     if (text == null) return text;
     var s = String(text);
@@ -292,6 +208,9 @@
     if (Object.prototype.hasOwnProperty.call(bag, s)) return bag[s];
     var trimmed = s.replace(/\s+/g, ' ').trim();
     if (Object.prototype.hasOwnProperty.call(bag, trimmed)) return bag[trimmed];
+    for (var p = 0; p < PATTERNS.length; p++) {
+      if (PATTERNS[p][0].test(trimmed)) return trimmed.replace(PATTERNS[p][0], PATTERNS[p][1]);
+    }
     return s;
   }
   function item(item) {
@@ -361,7 +280,6 @@
     if (app && typeof app.go === 'function' && app.state && app.state.screen) {
       try { app.go(app.state.screen, true); } catch (e) {}
     }
-    if (typeof document !== 'undefined') localize(document.body);
     try { root.dispatchEvent(new CustomEvent('gonow:langchange', {detail: {lang: lang}})); } catch (e) {}
     listeners.forEach(function (fn) { try { fn(lang); } catch (e) {} });
   }
@@ -373,15 +291,27 @@
     lang = tag;
     if (opts.persist && opts.user) {
       explicit = true;
+      urlLocked = true;
       try { localStorage.setItem('gonow:lang', tag); } catch (e) {}
-      if (typeof root.__gonowSaveLang === 'function') { try { root.__gonowSaveLang(tag); } catch (e) {} }
+      try {
+        var url = new URL(location.href);
+        url.searchParams.set('lang', tag);
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      } catch (e) {}
+      if (typeof root.__gonowSaveLang === 'function') { try { root.__gonowSaveLang(tag); } catch (e2) {} }
     }
     rerender();
   }
+  function canonLang(value) {
+    var tag = String(value || '').toLowerCase().replace(/_/g, '-');
+    if (tag === 'zh' || tag === 'zh-cn' || tag === 'zh-sg' || tag === 'zh-hans' || tag.indexOf('zh-hans') === 0) return 'zh-Hans';
+    if (tag === 'en' || tag.indexOf('en-') === 0) return 'en';
+    return '';
+  }
   function boot() {
     var fromUrl = '';
-    try { fromUrl = new URLSearchParams(location.search).get('lang') || ''; } catch (e) {}
-    if (fromUrl === 'zh-Hans' || fromUrl === 'en') { lang = fromUrl; return; }
+    try { fromUrl = canonLang(new URLSearchParams(location.search).get('lang') || ''); } catch (e) {}
+    if (fromUrl) { lang = fromUrl; urlLocked = true; return; }
     var saved = '';
     try { saved = localStorage.getItem('gonow:lang') || ''; } catch (e) {}
     if (saved === 'zh-Hans' || saved === 'en') { lang = saved; explicit = true; return; }
@@ -406,13 +336,8 @@
   function voiceLang() {
     var choice = '';
     try { choice = localStorage.getItem('gonow:voice-lang') || ''; } catch (e) {}
-    var site = metaOf(lang).speech || 'en-US';
-    if (choice === site) {
-      try { localStorage.removeItem('gonow:voice-lang'); } catch (e) {}
-      choice = '';
-    }
     if (choice === 'en-US' || choice === 'zh-CN') return choice;
-    return site;
+    return metaOf(lang).speech || 'en-US';
   }
   function noteOk(text) {
     var s = String(text || '');
@@ -424,7 +349,8 @@
     get lang() { return lang; },
     get missing() { return missing; },
     get explicit() { return explicit; },
-    t: t, th: th, has: has, setLang: setLang, negotiate: negotiate, onChange: onChange, apply: apply, localize: localize,
+    get urlLocked() { return urlLocked; },
+    t: t, th: th, has: has, setLang: setLang, negotiate: negotiate, onChange: onChange, apply: apply,
     date: date, dateRange: dateRange, weekday: weekday, time: time, timeRange: timeRange, money: money, number: number, list: list,
     tempF: tempF, miles: miles, phrase: phrase, item: item, placeName: placeName, add: add, addContent: addContent, addPhrases: addPhrases,
     meta: function () { return metaOf(lang); }, voiceLang: voiceLang, noteOk: noteOk, mountToggle: mountToggle, boot: boot
@@ -435,21 +361,5 @@
     boot();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountToggle);
     else mountToggle();
-    var queued = false;
-    var watch = function () {
-      if (!document.body) return;
-      new MutationObserver(function () {
-        if (lang === 'en' || queued) return;
-        queued = true;
-        (root.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); })(function () {
-          queued = false;
-          localize(document.body);
-          apply(document);
-          paintToggle();
-        });
-      }).observe(document.body, {childList: true, subtree: true, characterData: true});
-    };
-    if (document.body) watch();
-    else document.addEventListener('DOMContentLoaded', watch);
   }
 })(typeof window !== 'undefined' ? window : globalThis);

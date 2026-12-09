@@ -15,6 +15,8 @@ load('js/i18n.js');
 sandbox.GoNowI18n = sandbox.window.GoNowI18n;
 load('locales/en.js');
 load('locales/zh-Hans.js');
+sandbox.GoNowI18n = sandbox.window.GoNowI18n;
+load('locales/content/zh-Hans/phrases.js');
 const I = sandbox.window.GoNowI18n || sandbox.GoNowI18n;
 const en = sandbox.window.__en || null;
 function bag(tag) {
@@ -85,13 +87,33 @@ for (const key of used) {
     fail++;
   }
 }
+const phraseSrc = fs.readFileSync(path.join(root, 'locales/content/zh-Hans/phrases.js'), 'utf8');
+const phraseKeys = new Set();
+for (const m of phraseSrc.matchAll(/"((?:\\.|[^"\\])*)"\s*:/g)) {
+  try { phraseKeys.add(JSON.parse('"' + m[1] + '"')); } catch (e) {}
+}
+const lookedUp = new Set();
+for (const file of files) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const m of text.matchAll(/\btx\(\s*'([^']+)'/g)) lookedUp.add(m[1]);
+  for (const m of text.matchAll(/\.phrase\(\s*'([^']+)'/g)) lookedUp.add(m[1]);
+}
+for (const text of lookedUp) {
+  if ((text.match(/[A-Za-z]{3,}/g) || []).length < 2) continue;
+  if (!phraseKeys.has(text)) { console.error('English lookup has no Chinese phrase', text); fail++; }
+}
 const baselinePath = path.join(root, 'tools/i18n-baseline.json');
 let englishStrings = 0;
 for (const file of files.filter(f => f.includes('/js/'))) {
   const text = fs.readFileSync(file, 'utf8');
+  const covered = new Set();
+  for (const m of text.matchAll(/(?:\btx|\.phrase|\bt)\(\s*(['"`])/g)) covered.add(m.index + m[0].length - 1);
   for (const m of text.matchAll(/(['"`])(?:\\.|(?!\1).)*\1/g)) {
     const body = m[0];
-    if ((body.match(/[A-Za-z]{3,}/g) || []).length >= 2 && !/https?:|function |=>/.test(body)) englishStrings++;
+    if ((body.match(/[A-Za-z]{3,}/g) || []).length < 2 || /https?:|function |=>/.test(body)) continue;
+    const inner = body.slice(1, -1);
+    if (covered.has(m.index) || phraseKeys.has(inner)) continue;
+    englishStrings++;
   }
 }
 const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;

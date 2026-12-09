@@ -52,10 +52,21 @@ function parse(text) {
     return match ? (+match[1] % 12) * 60 + +match[2] + (match[3].toUpperCase() === 'PM' ? 720 : 0) : null;
 }
 function clock(minutes) {
-    if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.time(minutes);
     return (Math.floor(minutes / 60) % 12 || 12) + ':' + String(minutes % 60).padStart(2, '0') + (minutes >= 720 ? ' PM' : ' AM');
 }
+function tx(s) {
+    var I = typeof window !== 'undefined' && window.GoNowI18n;
+    if (!I || I.lang !== 'zh-Hans' || s == null) return s;
+    return I.phrase(s);
+}
+function editFields(item, date, start) {
+    const title = String(item && item.title || '');
+    const titleZh = tx(title);
+    const short = String(titleZh).split(/——|—/)[0].trim();
+    return {id: item && item.id, title, titleZh: titleZh !== title ? titleZh : '', titleShort: short && short !== title ? short : '', placeZh: tx(item && (item.place || '')), date: date || '', start: start == null ? null : start, kind: (item && item.kind) || 'activity', category: (item && item.category) || '', locked: !!(item && (item.locked || item.booked))};
+}
 function range(start, end) {
+    if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.timeRange(start, end);
     return clock(start) + '–' + clock(end);
 }
 function place(title) {
@@ -471,8 +482,11 @@ const icons = {
     add: '+ Add', delete: svg('<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>')
 };
 const labels = {handle: 'Move', up: 'Move up', down: 'Move down', remove: 'Remove from day', add: 'Add to day', delete: 'Delete booking'};
+const labelZh = {handle: '移动', up: '上移', down: '下移', remove: '从这一天移除', add: '加到这一天', delete: '删除预订'};
 function button(action, title, disabled = false) {
-    const label = esc(labels[action] + ' ' + title);
+    const word = (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? (labelZh[action] || labels[action]) : labels[action];
+    const name = tx(title);
+    const label = esc(word + ' ' + name);
     return `<button type="button" data-testid="db-${action}" data-db-action="${action}"${disabled ? ' disabled aria-disabled="true"' : ''} aria-label="${label}" title="${label}">${icons[action]}</button>`;
 }
 
@@ -825,18 +839,23 @@ function mount(root, ctx = {}) {
         const paths = {plane:'M2 13l8-3V3l2-1 2 1v7l8 3v2l-8-1v5l3 2v1l-5-1-5 1v-1l3-2v-5l-8 1Z',car:'M4 10l2-6h12l2 6M3 10h18v9H3ZM6 19v3m12-3v3M6 14h2m8 0h2',bus:'M5 3h14v16H5ZM5 11h14M8 19v3m8-3v3M8 15h1m6 0h1',shuttle:'M3 6h14l4 6v7H3ZM3 12h18M7 6v6m6-6v6M6 19v3m12-3v3'};
         const transportIcon = `<svg class="transport-icon" data-transport-icon="${transportType}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${paths[transportType]}"/></svg>`;
         const hhmm = n => String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0');
+        const zhClock = window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans';
+        const timeKind = zhClock ? 'text' : 'time';
+        const timeShown = n => zhClock ? window.GoNowI18n.time(n) : hhmm(n);
         const canEditTime = !yours && !ctx.shared && !tray && !print && !flightEdit && !i.textTime && i.kind !== 'prep';
         const travelTime = i.kind === 'travel';
         // Reuse persisted manualTime/estimate and duration; explicit arrival is start + duration.
         const arrivalEstimate = travelTime && (!i.manualTime || i.estimate);
         const showArrivalEstimate = travelTime && i.manualTime && i.estimate;
-        const editor = canEditTime && editingTime === on + '|' + i.id ? `<form class="db-time-editor" data-testid="activity-time-form" novalidate><p>${travelTime ? 'Edit departure time' : 'Edit scheduled time'}${i.locked || i.booked ? ' · stays locked' : ''}</p><fieldset><legend>${travelTime ? 'Travel time' : 'Activity time'}</legend><label>${travelTime ? 'Departure' : 'Start'}<input name="start" type="time" value="${hhmm(i.start)}" required></label><label>${travelTime ? 'Arrival' : 'End'} <span data-time-estimate>${travelTime ? (arrivalEstimate ? '(est. from travel duration)' : '') : i.estimate ? '(estimate from default duration)' : ''}</span><input name="end" type="time" ${travelTime && !arrivalEstimate ? 'data-manual="true"' : ''} value="${hhmm(i.end)}"></label><label ${travelTime ? 'hidden' : ''}>Duration (minutes)<input name="duration" type="number" min="1" value="${Math.max(1, (i.end ?? 0) - (i.start ?? 0)) || i.duration}"></label><button>${travelTime ? 'Save departure time' : 'Save activity time'}</button></fieldset><p role="alert" data-testid="activity-time-error"></p><button type="button" data-db-action="close-time">Close time editor</button></form>` : '';
+        const editor = canEditTime && editingTime === on + '|' + i.id ? `<form class="db-time-editor" data-testid="activity-time-form" novalidate><p>${tx(travelTime ? 'Edit departure time' : 'Edit scheduled time')}${i.locked || i.booked ? ' · ' + tx('stays locked') : ''}</p><fieldset><legend>${tx(travelTime ? 'Travel time' : 'Activity time')}</legend><label>${tx(travelTime ? 'Departure' : 'Start')}<input name="start" type="${timeKind}" value="${timeShown(i.start)}" required></label><label>${tx(travelTime ? 'Arrival' : 'End')} <span data-time-estimate>${travelTime ? (arrivalEstimate ? tx('(est. from travel duration)') : '') : i.estimate ? tx('(estimate from default duration)') : ''}</span><input name="end" type="${timeKind}" ${travelTime && !arrivalEstimate ? 'data-manual="true"' : ''} value="${timeShown(i.end)}"></label><label ${travelTime ? 'hidden' : ''}>${tx('Duration (minutes)')}<input name="duration" type="number" min="1" value="${Math.max(1, (i.end ?? 0) - (i.start ?? 0)) || i.duration}"></label><button>${tx(travelTime ? 'Save departure time' : 'Save activity time')}</button></fieldset><p role="alert" data-testid="activity-time-error"></p><button type="button" data-db-action="close-time">${tx('Close time editor')}</button></form>` : '';
         const blocker = tray ? (i.rules || []).find(r => !r.optional && !r.unconfirmed && r.minAge && (Array.isArray(ctx.ages)?ctx.ages:[]).filter(function(x){return (typeof x==='number'||typeof x==='string')&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=110;}).map(Number).some(age => age < r.minAge)) : null;
         const detail = yours ? '' : ((ctx.detail ? ctx.detail(src, on, i) : '') + (tray ? (i.rules || []).map(r => `<p>${esc(r.text || r)}</p>`).join('') : ''));
         const open = !!detail && (print || session.open.has(on + '|' + i.id));
         const title = i.flight&&!ctx.flightAnswers?.flightsStep?(flightDirection==='arrival'?'Sample · lands ~5:30 PM':'Sample · departs ~10:00 AM'):(!tray && ctx.titleFor && ctx.titleFor(src, on, i)) || i.title;
         // Arrival/Return supplies direction; retain full wording for assistive technology.
         const cardTitle = flightDirection ? title.replace(/\b(?:lands|departs)\s*/i, '') : title;
+        const viewTitle = (i.custom || i.userEdited) ? title : tx(title);
+        const viewCard = (i.custom || i.userEdited) ? cardTitle : tx(cardTitle);
         const movable = !i.locked && i.kind !== 'prep' && !print;
         const canLock = !tray && !print && (lockable(i) || fixedBooking(i));
         const classes = ['db-pair', yours && 'db-yours', transport && 'db-transport', flightDirection && 'db-flight-card', i.notes && 'db-conflict', i.locked && 'db-locked', i.userLocked && 'db-user-locked',
@@ -847,38 +866,38 @@ function mount(root, ctx = {}) {
         const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> Locked</span>' : '';
         const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
         const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
-            (_, start, action, icon, end) => start + icon + '<span>' + menuLabels[action] + '</span>' + end);
+            (_, start, action, icon, end) => start + icon + '<span>' + tx(menuLabels[action]) + '</span>' + end);
         const groupMember=!!(window.goNowAccount?.group&&!window.goNowAccount.owner());
         const swapAction = !tray && !print && ((!i.locked&&!i.booked)||groupMember) && !['prep','flight','travel','hotel'].includes(i.kind) && !/^check[ -]?(in|out)\b/i.test(i.title||'') && ctx.swapCatalog ? '<button data-testid="db-swap" data-db-action="swap">Swap</button>' : '';
         const availableActions = actions;
         const memberRemove=i.locked&&groupMember?button('remove',title).replace('</button>','<span>Remove from day</span></button>'):'';
-        const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+' Add it again').replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+' Move to another day')).replace(/<button /g, '<button role="menuitem" ');
+        const menuItems = (swapAction + menuMoves + memberRemove + availableActions.replace('>Add it again', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('plus',16) : '')+tx('Add it again')).replace('>Move to another day', '>'+(window.GoNowIcons ? window.GoNowIcons.icon('arrow',16) : '')+tx('Move to another day'))).replace(/<button /g, '<button role="menuitem" ');
         const hasMenu = !yours && !tray && !print && (i.custom || i.kind !== 'prep');
-        const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="More actions for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
+        const menuButton = hasMenu ? `<button type="button" data-testid="db-more" data-db-action="more" aria-haspopup="menu" aria-expanded="false" aria-controls="db-more-${uid}" aria-label="${esc(tx('More actions for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('more',20) : ''}</button>` : '';
         const menu = hasMenu ? `<div hidden id="db-more-${uid}" data-testid="db-more-menu" role="menu">${menuItems}</div>` : '';
         const controls = yours ? '' : (moves || canLock || hasMenu ? `<div class="db-controls">${tray ? moves : menuButton}${canLock ? lockButton(i, title, uid) : ''}</div>` : '');
         const durationText = `${i.estimate ? '~' : ''}${i.duration} min`;
         const noteId = 'db-note-' + uid;
         const described = i.notes?.length ? ` aria-describedby="${esc(i.notes.map((_, index) => noteId + '-' + index).join(' '))}"` : '';
-        const placeText = tray ? '' : `${esc(i.place)}${i.estimate ? ' · ' + durationText : ''}`;
+        const placeText = tray ? '' : `${esc((i.custom || i.userEdited) ? i.place : tx(i.place))}${i.estimate ? ' · ' + ((typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? (i.estimate ? '约' : '') + i.duration + ' 分钟' : durationText) : ''}`;
         const elIcons = '';
         const heading = detail
-            ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}><strong title="${esc(title)}">${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
-            : `<strong id="db-title-${uid}" title="${esc(title)}"${flightDirection ? ` aria-label="${esc(title)}"` : ''}>${esc(cardTitle)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
+            ? `<button type="button" class="db-expand" data-db-action="expand" data-testid="db-expand" id="db-title-${uid}" aria-expanded="${open}" aria-controls="db-detail-${uid}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}><strong title="${esc(viewTitle)}">${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}</button>`
+            : `<strong id="db-title-${uid}" title="${esc(viewTitle)}"${flightDirection ? ` aria-label="${esc(viewTitle)}"` : ''}>${esc(viewCard)}</strong>${tray ? `<small>${placeText}</small>` : ''}`;
         const compact=(a,b)=>{if(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')return window.GoNowI18n.timeRange(a,b);const [x,xm]=clock(a).split(' '),[y,ym]=clock(b).split(' ');return `<span>${x}<span class="${xm===ym?'db-mer-dup':''}"> ${xm}</span></span><span>–${y} ${ym}</span>`;};
         const timeEl = tray ? '' : `<${canEditTime ? 'button type="button" data-db-action="edit-time"' : 'div'} class="db-time" data-testid="db-time" aria-label="${canEditTime ? 'Edit time: ' : ''}${esc(i.flight ? cardFlightTime || i.textTime : i.textTime || clock(i.start) + ' to ' + clock(i.end) + (showArrivalEstimate ? ' estimated arrival' : ''))}">${i.flight||i.flightDirection ? (flightDirection==='arrival'?'Arrival':'Return') : i.textTime ? esc(i.textTime) : compact(i.start,i.end)+(showArrivalEstimate ? '<span> est.</span>' : '')}</${canEditTime ? 'button' : 'div'}>`;
-        const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="Details for ${esc(title)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
+        const plus = !yours && detail && !tray && !print ? `<button type="button" class="db-plus" data-db-action="expand" aria-expanded="${open}" aria-controls="db-detail-${uid}" aria-label="${esc(tx('Details for'))} ${esc(viewTitle)}">${window.GoNowIcons ? window.GoNowIcons.icon('plus',18) : ''}</button>` : '';
         const hasPhoto = !tray && !transport && ctx.photoFor && ctx.photoFor(src);
         const kindPaths = {meal:'M4 10h16M6 10v8a2 2 0 002 2h8a2 2 0 002-2v-8M8 10V6m8 4V6', shop:'M4 9l2-5h12l2 5M4 9h16v11H4zM9 20v-6h6v6', rest:'M4 15c2-5 14-5 16 0M8 15v3m8-3v3M8 8h.01M16 8h.01', activity:'M4 17l5-9 4 5 3-4 4 8'};
         const kindName = /shop|mall|market|store/i.test(i.title||'') ? 'shop' : (i.kind==='meal' || /breakfast|lunch|dinner|brunch|cafe/i.test(i.title||'')) ? 'meal' : (i.kind==='prep' || i.kind==='rest' || i.flex || /rinse|shower|makeup|rest|change|pool|nap|downtime|free time/i.test(i.title||'')) ? 'rest' : 'activity';
         const kindIcon = `<svg class="transport-icon kind-icon" data-kind-icon="${kindName}" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${kindPaths[kindName]}"/></svg>`;
         const media = tray ? '' : (transport ? transportIcon : hasPhoto ? `<img class="db-thumb" src="${esc(ctx.photoFor(src))}" alt=""${ctx.photoCredit && ctx.photoCredit(src) ? ` title="${esc(ctx.photoCredit(src))}"` : ''}>` : kindIcon);
-        const autoTag = i.kind === 'prep' ? '<span class="db-tag">auto</span>' : '';
+        const autoTag = i.kind === 'prep' ? '<span class="db-tag">'+tx('auto')+'</span>' : '';
         const lockedLabel = !fixedBooking(i) ? 'Locked time — unlock to move' : 'Locked booking — times are fixed';
-        return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(title + '. ' + lockedLabel) + '"' : ''}>
+        return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${i.custom || i.userEdited ? ' data-user-content' : ''}${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(viewTitle + '. ' + tx(lockedLabel)) + '"' : ''}>
             ${media}
             <div class="db-activity" data-testid="db-activity">
-                ${heading}${yours ? '<em class="db-yours-label">Yours</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>Edit flight</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
+                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="Flight time" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
 
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
@@ -1052,10 +1071,10 @@ function mount(root, ctx = {}) {
         const dialog = document.createElement('dialog');
         dialog.addEventListener('cancel', () => dialog.remove());
         dialog.dataset.testid = mode === 'again' ? 'add-again-dialog' : mode === 'move-day' ? 'move-day-dialog' : 'schedule-dialog';
-        const title = mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule';
-        const explanation = mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '';
+        const title = tx(mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule');
+        const explanation = tx(mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '');
         dialog.setAttribute('aria-labelledby', 'db-transfer-title');
-        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>Target date<select name="date">${sourcePlan().days.map(d => `<option ${d.date === date ? 'selected' : ''}>${d.date}</option>`).join('')}</select></label><label>${mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)'}${mode === 'schedule' ? '' : ' — optional'}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>End clock time (AM/PM) — optional<input name="end" type="time"></label><p>Start only: end is an estimate from default duration.</p>' : ''}<button>${mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule'}</button><button type="button" data-cancel>Cancel</button><p role="alert"></p></form>`;
+        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>Target date<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-cancel]').onclick = () => dialog.remove();
         dialog.querySelector('form').onsubmit = e => {
@@ -1093,7 +1112,7 @@ function mount(root, ctx = {}) {
         if(root.querySelector('[data-testid=add-own-sheet]'))return;
         const dialog=document.createElement('dialog');dialog.className='add-own-sheet';dialog.dataset.testid='add-own-sheet';
         dialog.setAttribute('aria-labelledby','add-own-title');
-        dialog.innerHTML=`<h2 id="add-own-title">Add my own</h2><form novalidate><label>Name<input name="name" data-testid="add-own-name" required maxlength="100"></label><label>Start<input name="start" data-testid="add-own-start" type="time" required></label><label>End <small>(optional)</small><input name="end" data-testid="add-own-end" type="time"></label><label>Place <small>(optional)</small><input name="place" data-testid="add-own-place" maxlength="100"></label><label class="row"><input name="booked" type="checkbox" data-testid="add-own-booked">Booked</label><p role="alert" data-testid="add-own-note"></p><div class="row"><button data-testid="add-own-submit">Add</button><button type="button" data-own-cancel>Cancel</button></div></form>`;
+        dialog.innerHTML=`<h2 id="add-own-title">${tx('Add my own')}</h2><form novalidate><label>${tx('Name')}<input name="name" data-testid="add-own-name" required maxlength="100"></label><label>${tx('Start')}<input name="start" data-testid="add-own-start" type="time" required></label><label>${tx('End')} <small>${tx('(optional)')}</small><input name="end" data-testid="add-own-end" type="time"></label><label>${tx('Place')} <small>${tx('(optional)')}</small><input name="place" data-testid="add-own-place" maxlength="100"></label><label class="row"><input name="booked" type="checkbox" data-testid="add-own-booked">${tx('Booked')}</label><p role="alert" data-testid="add-own-note"></p><div class="row"><button data-testid="add-own-submit">${tx('Add')}</button><button type="button" data-own-cancel>${tx('Cancel')}</button></div></form>`;
         root.append(dialog);
         const close=()=>{dialog.close();dialog.remove();root.querySelector('[data-testid=day-add-own]')?.focus();};
         dialog.oncancel=e=>{e.preventDefault();close();};dialog.querySelector('[data-own-cancel]').onclick=close;
@@ -1101,7 +1120,7 @@ function mount(root, ctx = {}) {
         form.onsubmit=e=>{
             e.preventDefault();const title=form.elements.name.value.trim(),start=toTime(form.elements.start.value),end=form.elements.end.value?toTime(form.elements.end.value):null;
             const note=dialog.querySelector('[role=alert]');
-            if(!title || start===null){note.textContent='Add a name and start time';return;}
+            if(!title || start===null){note.textContent=tx('Add a name and start time');return;}
             if(end!==null && end<=start){note.textContent='End must be after start';return;}
             const item={id:'custom-'+Date.now(),title,preferred:start,duration:end===null?60:end-start,estimate:end===null,place:form.elements.place.value.trim()||'Other',locked:form.elements.booked.checked,booked:form.elements.booked.checked,custom:true,manualTime:true};
             if(block(item,date,on=>addToDay(on,{...item,time:clock(start)}),dialog))return;
@@ -1190,12 +1209,12 @@ function mount(root, ctx = {}) {
         const bits = parts.filter(part => part && (part.short || part.text));
         if (!bits.length) return '';
         const iconFor = part => part.icon && legPaths[part.icon] ? `<svg class="db-leg-icon" data-transport-icon="${part.icon}" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="${legPaths[part.icon]}"/></svg>` : '';
-        const body = bits.map(part => iconFor(part) + esc(part.short || part.text)).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
+        const body = bits.map(part => iconFor(part) + esc(tx(part.short || part.text))).join('<span class="db-leg-dot" aria-hidden="true"> · </span>');
         const details = bits.map(part => part.detail).filter(Boolean);
         const line = details.length
             ? `<button type="button" class="db-leg-label" data-testid="db-leg-toggle" aria-expanded="false">${body}</button>`
             : `<span class="db-leg-label">${body}</span>`;
-        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(detail)}</p>`).join('')}</div>` : '';
+        const more = details.length ? `<div class="db-leg-detail" data-testid="db-leg-detail" hidden>${details.map(detail => `<p>${esc(tx(detail))}</p>`).join('')}</div>` : '';
         return `<div class="db-leg-wrap" data-testid="db-leg-wrap"><div class="db-leg" data-testid="db-leg">${line}</div>${more}</div>`;
     }
     function atHotel(name) {
@@ -1277,7 +1296,7 @@ function mount(root, ctx = {}) {
             if (i.travel && i.travel.label && !parked) {
                 const when = i.travel.depart != null && i.travel.arrive != null ? range(i.travel.depart, i.travel.arrive) : '';
                 const hopIcon = /shuttle/i.test(i.travel.label) ? 'shuttle' : /walk/i.test(i.travel.label) ? '' : 'car';
-                parts.push({short: shortHop(i.travel.label), detail: [i.travel.label, i.place || '', when].filter(Boolean).join(' · '), icon: hopIcon});
+                parts.push({short: tx(shortHop(i.travel.label)), detail: [tx(i.travel.label), tx(i.place || ''), when].filter(Boolean).join(' · '), icon: hopIcon});
             }
             if (isConnector(i)) { parts.push(connectorBit(i)); prevShown = i; return; }
             prevShown = i;
@@ -1311,17 +1330,19 @@ function mount(root, ctx = {}) {
             const label = weekday + ' ' + Number(day.date.slice(-2));
             // v2 date strip: weekday, big date numeral, and a dot when the day has stops (no dot = empty day).
             const filled = (day.date === date ? result : dayResult(days[day.date] || buildSuggested(day.date), day.date)).items.length > 0;
-            return `<button type="button" data-db-action="day" data-date="${day.date}" data-testid="db-day-${day.date}" aria-pressed="${day.date === date}"${ctx.dayHead ? ` aria-label="Day ${index + 1} · ${label}${filled ? '' : ' · nothing planned'}"` : ''} class="db-date${filled ? '' : ' db-date-empty'}">${ctx.dayHead ? `<span class="db-day-num">Day ${index + 1}</span> ` : ''}<span class="db-wd">${weekday}</span> <span class="db-dn">${Number(day.date.slice(-2))}</span></button>`;
+            const dayName = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.t('day.title', {n: index + 1}) : ('Day ' + (index + 1));
+            const dayWhen = (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(day.date, {weekday:'short', month:'short', day:'numeric'}) : label;
+            return `<button type="button" data-db-action="day" data-date="${day.date}" data-testid="db-day-${day.date}" aria-pressed="${day.date === date}"${ctx.dayHead ? ` aria-label="${dayName} · ${dayWhen}${filled ? '' : ' · ' + tx('nothing planned')}"` : ''} class="db-date${filled ? '' : ' db-date-empty'}">${ctx.dayHead ? `<span class="db-day-num">${dayName}</span> ` : ''}<span class="db-wd">${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.weekday(day.date) : weekday}</span> <span class="db-dn">${Number(day.date.slice(-2))}</span></button>`;
         }).join('');
         const index = dayIndex(date);
         const card = inner => ctx.dayHead
             ? `<section class="card day db-daycard" id="day-${index}" data-testid="plan-day" data-date="${date}">${ctx.dayHead(date)}${inner}${ctx.dayFooter ? ctx.dayFooter(date) : ''}</section>`
             : inner;
         const edited = dayEdited(date);
-        content.innerHTML = `<div class="db-heading"><h2>${ctx.dayHead ? 'Your days' : 'Build your day'}</h2><span class="db-summary" data-testid="db-summary">${summary}</span></div>
-            <div class="db-days" data-testid="db-day" role="group" aria-label="Oahu day">${chips}</div>
+        content.innerHTML = `<div class="db-heading"><h2>${tx(ctx.dayHead ? 'Your days' : 'Build your day')}</h2><span class="db-summary" data-testid="db-summary">${tx(summary)}</span></div>
+            <div class="db-days" data-testid="db-day" role="group" aria-label="${esc(tx('Oahu day'))}">${chips}</div>
             ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">Nothing planned yet · rest easy</p>'}</div>
-            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">+ Add my own</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">Reset to suggested</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>Reset this day? Locked and booked items stay.</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">Reset</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">Cancel</button></div></div>' : ''}</div>
+            <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
@@ -1565,8 +1586,21 @@ function mount(root, ctx = {}) {
     });
     // Start, End and Duration stay in sync: Start keeps the duration, End sets the duration, Duration sets the end.
     // Listen to change too: some mobile time pickers only fire change.
-    const hm = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? Number(v.slice(0,2))*60 + Number(v.slice(3)) : null;
-    const fmt = m => m >= 0 && m < 1440 ? String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0') : '';
+    function hm(v){
+        const raw = String(v || '').trim();
+        const iso = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(raw);
+        if (iso) return Number(iso[1]) * 60 + Number(iso[2]);
+        const en = /^(\d{1,2}):([0-5]\d)\s*(AM|PM)$/i.exec(raw);
+        if (en) { let h = Number(en[1]) % 12; if (en[3].toUpperCase() === 'PM') h += 12; return h * 60 + Number(en[2]); }
+        const zh = /^(上午|中午|下午|晚上)\s*(\d{1,2}):([0-5]\d)$/.exec(raw);
+        if (zh) { let h = Number(zh[2]) % 12; if (zh[1] === '中午') h = 12; else if (zh[1] === '下午' || zh[1] === '晚上') h += 12; return h * 60 + Number(zh[3]); }
+        return null;
+    }
+    const fmt = m => {
+        if (!(m >= 0 && m < 1440)) return '';
+        if (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.time(m);
+        return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    };
     function syncTime(e) {
         const form = e.target.closest('.db-time-editor');
         if (!form || !['start','end','duration'].includes(e.target.name)) return;
@@ -1819,8 +1853,9 @@ function mount(root, ctx = {}) {
         editableItems: () => sourcePlan().days.flatMap(day => {
             const stored = days[day.date] || buildSuggested(day.date);
             const fixed = i => !!(i.locked || i.booked || ['flight','travel','stay'].includes(i.kind));
-            return dayResult(stored, day.date).items.map(i => ({id:i.id, title:String(i.title||''), date:day.date, start:i.start ?? null, kind:i.kind||'activity', category:i.category||'', locked:fixed(i)}))
-                .concat((stored.unscheduled||[]).map(i => ({id:i.id, title:String(i.title||''), date:day.date, start:null, kind:i.kind||'activity', category:i.category||'', locked:fixed(i)})));
+            const row = (i, start) => Object.assign(editFields(i, day.date, start), {placeZh: tx(i.place || place(i.title || '')), locked: fixed(i)});
+            return dayResult(stored, day.date).items.map(i => row(i, i.start ?? null))
+                .concat((stored.unscheduled||[]).map(i => row(i, null)));
         }),
         applyEdits: ops => {
             const before = clone(days), dates = sourcePlan().days.map(d => d.date), done = [];
@@ -1895,7 +1930,7 @@ function mount(root, ctx = {}) {
 }
 const active = () => (session.active && session.active.root.isConnected ? session.active : null);
 window.DayBuilder = {convert,slotCandidates,estimateTravel,parseClock:parse,closedOn,blockedOn,nearestAllowed,operatingRules,canShiftUnlocked,cleanTimeTitle, overlaps, shiftConflicts,replanStay,setStay: name => {stayOverride=name||'';},parseDuration, buildSuggested, reflow, commuteMinutes, mount, render: mount, trayItems, clock, range,
-    toggleLock, exportDays, importDays, importForPlan, sourceOf,
+    toggleLock, exportDays, importDays, importForPlan, sourceOf, editFields,
     selectDay: (date, focus) => active()?.selectDay(date, focus),
     openTime: (date, id) => active()?.openTime(date, id),
     timeInstances: identity => active()?.timeInstances(identity) || [],
