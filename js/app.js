@@ -195,7 +195,8 @@
         planMoreCleanup=function(){document.removeEventListener('click',outside);document.removeEventListener('keydown',keys,true);};
     }
     function applyStay(){var name=state.answers.stayUnsure||!state.answers.stay?window.GoNowJetlag.center(Engine.matchDestination(state.answers.destination)):state.answers.stay;var old=state.plan.stay;state.plan.stay=name;window.DayBuilder.setStay(name);state.plan.days.forEach(function(d){if(!mergedPlan())d.items=window.DayBuilder.replanStay(d.items,old,name);d.items.forEach(function(it,i){['place','from','to','desc','title'].forEach(function(k){if(typeof it[k]==='string'&&old)it[k]=it[k].split(old).join(name);});if(it.kind==='stay')it.desc=name;if(i<d.items.length-1){var next=d.items[i+1];it.travelToNext='approx. '+window.DayBuilder.commuteMinutes(it.place||name,next.place||next.title)+' min from '+(it.kind==='stay'?name:it.place||it.title)+' — confirm route';}});});}
-    function bindHotel(){on('track-toggle',function(){state.answers.track=eachPerson()?'together':'each';checkinSelected={};save();rememberTrip();render();});on('stay-edit',function(){var form=get('trip-hotel-form');if(!form)return;form.hidden=false;get('trip-hotel-name').focus();});on('trip-hotel-cancel',function(){var form=get('trip-hotel-form');if(form)form.hidden=true;});on('trip-length',function(){var form=get('trip-length-form');if(form)form.hidden=!form.hidden;});var lengthForm=get('trip-length-form');if(lengthForm)lengthForm.onsubmit=function(e){e.preventDefault();resizeTrip(lengthForm.start.value,lengthForm.end.value);};var form=get('trip-hotel-form');if(form){form.onsubmit=function(e){e.preventDefault();var name=get('trip-hotel-name').value.trim();if(!name)return;state.answers.stay=name;state.answers.stayUnsure=false;state.answers.hotelEdited=true;applyStay();save();rememberTrip();write(KEY+'lastTrip',{answers:state.answers});render();};form.onkeydown=function(e){if(e.key==='Escape'){e.preventDefault();form.hidden=true;}};}}
+    function closeHotelForm(restore){var form=get('trip-hotel-form');if(!form)return;var input=get('trip-hotel-name');if(restore&&input)input.value=input.dataset.original!=null?input.dataset.original:(state.answers.stay||'');form.hidden=true;var name=get('stay-edit');if(name)name.focus();}
+    function bindHotel(){on('track-toggle',function(){state.answers.track=eachPerson()?'together':'each';checkinSelected={};save();rememberTrip();render();});on('stay-edit',function(){var form=get('trip-hotel-form');if(!form)return;var input=get('trip-hotel-name');form.hidden=false;if(input){input.dataset.original=state.answers.stay||'';input.value=input.dataset.original;input.focus();}});on('trip-hotel-cancel',function(){closeHotelForm(true);});on('trip-length',function(){var form=get('trip-length-form');if(form)form.hidden=!form.hidden;});var lengthForm=get('trip-length-form');if(lengthForm)lengthForm.onsubmit=function(e){e.preventDefault();resizeTrip(lengthForm.start.value,lengthForm.end.value);};var form=get('trip-hotel-form');if(form){form.onsubmit=function(e){e.preventDefault();var name=get('trip-hotel-name').value.trim();if(!name)return;state.answers.stay=name;state.answers.stayUnsure=false;state.answers.hotelEdited=true;applyStay();save();rememberTrip();write(KEY+'lastTrip',{answers:state.answers});render();};form.onkeydown=function(e){if(e.key==='Escape'){e.preventDefault();closeHotelForm(true);}};}}
     function shiftISO(iso,days){var d=new Date(iso+'T12:00:00Z');if(isNaN(d.getTime()))return iso;d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
     function resizeTrip(start,end){
         if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||end<start||!state.plan||!(state.plan.days||[]).length)return;
@@ -1502,12 +1503,13 @@
                 var out=DayBuilder.applyEdits(r.ops),ok=out.results.filter(function(x){return x.ok;}),bad=out.results.filter(function(x){return !x.ok;});
                 if(!ok.length){status.textContent=aiFailLine(bad[0]);return;}
                 input.value='';
-                var msg=aiDescribe(ok); // One line, in the change bar. Undo stays on that line; a second toast covered the day.
-                status.textContent=msg+(bad.length?' · '+aiFailLine(bad[0]):'');
+                var msg=aiDescribe(ok)+(bad.length?' · '+aiFailLine(bad[0]):'');
+                status.replaceChildren();
+                var text=document.createElement('span');text.className='ai-status-text';text.textContent=msg;status.append(text);
                 var undo=document.createElement('button');
-                undo.type='button';undo.dataset.testid='undo';undo.textContent='Undo';
+                undo.type='button';undo.className='ai-undo';undo.dataset.testid='undo';undo.textContent='↶ Undo';
                 undo.onclick=function(){DayBuilder.restore(out.before);status.textContent='Change undone';};
-                status.append(' ',undo);
+                status.append(undo);
             }).catch(function(){var st=GoNowAI.status();status.textContent=st.state==='ready'?'AI didn’t answer · try a simpler change':st.line;}).then(done,done);
         }
         apply.onclick=run;
