@@ -286,7 +286,7 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Staying": "住宿",
   "Change your plan": "调整你的计划",
   "Come home better than you left.": "出发一趟，回来状态更好。",
-  "Beautifully planned days that make room for movement, calm and sleep.": "把每天安排得刚刚好，留出活动、安静和睡觉的时间。",
+  "Beautifully planned days that make room for movement, calm and sleep.": "把每天安排得刚刚好，留出活动、安静和睡眠的时间。",
   "WELLNESS IS THE NEW LUXURY": "好好休息，也是一种奢侈",
   "A little less planning. A lot more going.": "少计划一点，多出发一点。",
   "TRAVEL WELL, AT YOUR OWN PACE": "按你的节奏，好好出发",
