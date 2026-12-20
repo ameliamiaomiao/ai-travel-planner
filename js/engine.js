@@ -1,5 +1,6 @@
 (function() {
     'use strict';
+    function tx(s){var I=typeof window!=='undefined'&&window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;}
     var clone=function(x) {
         return JSON.parse(JSON.stringify(x));
     };
@@ -302,7 +303,7 @@
                 };
                 day.items.forEach(function(it) {
                     if(/self.drive|scooter|utv|atv/i.test(it.title)&&!/not UTV/i.test(it.title)) {
-                        it.title='Guided-tour version — '+it.title.replace(/self.drive|scooter|utv|atv/ig, 'outdoor');
+                        it.title=tx('Guided-tour version')+' — '+it.title.replace(/self.drive|scooter|utv|atv/ig, 'outdoor');
                     }
                 });
             });

@@ -1,5 +1,6 @@
 (function () {
     'use strict';
+    function tx(s){var I=window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;}
 
     /* Future backend integration:
        POST answers to /api/plan. Validate the response against the plan schema
@@ -45,7 +46,7 @@
                         plan.days.forEach(function (day) {
                             day.items.forEach(function (item) {
                                 if (!/la mer|senia/i.test(item.title || '') || GoNowBudget.explicit(answers, item)) return;
-                                item.title = /dinner/i.test(item.title) ? 'Casual dinner near your hotel' : 'Casual meal near your hotel';
+                                item.title = /dinner/i.test(item.title) ? tx('Casual dinner near your hotel') : tx('Casual meal near your hotel');
                                 item.desc = 'A casual spot picked to fit your budget. Check the menu and the price before you go.';
                                 item.price = '$';
                                 item.locked = false;

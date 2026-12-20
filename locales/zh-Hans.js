@@ -48,6 +48,26 @@ GoNowI18n.add('zh-Hans', {
     'weather.lastYear': '去年 {hi} / {lo}',
     'weather.forecast': '{hi} / {lo}',
     'weather.rain': '降雨概率 {pct}%',
-    'weather.rainy': '有雨'
+    'weather.rainy': '有雨',
+    'pick.hours': '营业时间',
+    'pick.closed': '休息',
+    'pick.howLong': '时长',
+    'pick.price': '价格',
+    'pick.booked': '已订',
+    'pick.sampleMenu': '示例菜单',
+    'pick.sampleReviews': '示例评论',
+    'pick.exampleDish': '示例菜',
+    'pick.add': '加入',
+    'pick.remove': '移除',
+    'pick.effort': '强度',
+    'pick.openMap': '在地图中打开',
+    'pick.hoursMissing': '未列出营业时间',
+    'pick.onGoogle': '来自 Google',
+    'activities.close': '关闭活动',
+    'pack.progress': '已打包 {packed} / {total}',
+    'pack.allDone': ' — 都打包好了。旅途愉快。',
+    'time.needStart': '请选择开始时间。',
+    'time.endAfterStart': '结束时间必须晚于开始时间。',
+    'time.invalid': '请填写有效时间。结束时间必须晚于开始时间。'
   }
 });

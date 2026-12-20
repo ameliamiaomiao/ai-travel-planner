@@ -185,6 +185,8 @@
     [/^(\d+) heads-up$/, '$1 条提醒'],
     [/^All clear$/, '没有需要留意的事'],
     [/^~?(\d+) min$/, '$1 分钟'],
+    [/^Explore (.+)\. Allow time for the route\.$/, function (_, name) { var shown = root.GoNowBusiness ? root.GoNowBusiness.display(name, lang) : phrase(name); return '去看看' + shown + '。给路上留出时间。'; }],
+    [/^(.+) favorites\. Hours and prices are samples\.$/, function (_, kind) { return phrase(kind) + '招牌。营业时间和价格是示例。'; }],
     [/^\+(\d+) min$/, '+$1 分钟'],
     [/^Saved on this device\.?$/, '已保存在这台设备上'],
     [/^Saved on this device\. Sign in to sync\.?$/, '已保存在这台设备上。登录后可以同步。'],
@@ -297,7 +299,7 @@
     var btn = document.querySelector('[data-testid=lang-toggle]');
     if (!btn) return;
     btn.innerHTML = '<span lang="zh-Hans"' + (lang === 'zh-Hans' ? ' class="is-current"' : '') + '>中</span> / <span lang="en"' + (lang === 'en' ? ' class="is-current"' : '') + '>EN</span>';
-    btn.setAttribute('aria-label', lang === 'zh-Hans' ? '切换语言' : 'Switch language');
+    btn.setAttribute('aria-label', phrase('Switch language'));
   }
   function mountToggle() {
     if (typeof document === 'undefined') return;

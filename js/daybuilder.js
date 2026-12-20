@@ -33,7 +33,7 @@ function shiftConflicts(items, start, duration, id) {
     for (const item of result) {
         if (item.end <= start) continue;
         if (item.start < end) {
-            if (item.locked) return {error:'Cannot shift past locked item: ' + item.title};
+            if (item.locked) return {error:tx('Cannot shift past locked item:') + ' ' + tx(item.title)};
             const length = item.end-item.start;
             item.start = item.preferred = end; item.end = end + length; item.manualTime = true; item.shifted = true;
             if (item.end > 1440) return {error:'There is not enough time left in this day.'};
@@ -58,6 +58,12 @@ function tx(s) {
     var I = typeof window !== 'undefined' && window.GoNowI18n;
     if (!I || I.lang !== 'zh-Hans' || s == null) return s;
     return I.phrase(s);
+}
+function t(key, params) {
+    var I = typeof window !== 'undefined' && window.GoNowI18n;
+    if (I && I.t) return I.t(key, params);
+    var en = {'time.needStart':'Pick a start time.','time.endAfterStart':'End must be after start','time.invalid':'Enter valid times. End must be after start.'};
+    return en[key] || key;
 }
 function zhClockText(raw) {
     const I = window.GoNowI18n;
@@ -312,12 +318,12 @@ function buildSuggested(date) {
     const planDays = sourcePlan().days || [];
     const firstDate = planDays[0] && planDays[0].date;
     const lastDate = planDays.length ? planDays[planDays.length - 1].date : '';
-    if (!day.flightsEdited && date === firstDate && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:'Add flight time', preferred:null, detail:'Sample arrival: 5:30 PM — add your actual flight time.'});
+    if (!day.flightsEdited && date === firstDate && items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title))) Object.assign(items.find(i => /flight|(?:arriv|land).*HNL/i.test(i.title)), {flight:true, locked:true, textTime:tx('Add flight time'), preferred:null, detail:tx('Sample arrival: 5:30 PM — add your actual flight time.')});
 
     // The return flight stays on whatever day is now the last day, not a fixed calendar date.
     if (!day.flightsEdited && date === lastDate && date !== firstDate) items.filter(item => /flight|HNL/i.test(item.title)).slice(-1).forEach(item => {
         item.locked = true;
-        item.title = 'Flight (add your time)';
+        item.title = tx('Flight (add your time)');
         item.flight = true;
         item.textTime = 'Add flight time';
         item.detail = '';
@@ -345,7 +351,7 @@ function trayItems() {
         const item = convert(source);
         Object.assign(item, {sourceId: item.id, id: 'chest-' + index, preferred: null, locked: false});
         if (index === 5) Object.assign(item, {place: 'Kahala palms', duration: 60, estimate: false});
-        if (index === 8) item.title = 'Hotel downtime';
+        if (index === 8) item.title = tx('Hotel downtime');
         return item;
     }).filter(Boolean).concat([{id: 'chest-bar', title: 'Sunset bar / cocktails', place: WAIKIKI, duration: 60,
         estimate: true, tags: ['alcohol'], detail: '21+'}]);
@@ -666,7 +672,7 @@ function mount(root, ctx = {}) {
         [sourcePlan().days[0],sourcePlan().days.at(-1)].forEach((d,index)=>{
             const stored=days[d.date];if(!stored)return;
             if(index)stored.items.filter(i=>i.flight&&i.kind==='travel'&&/airport|HNL/i.test(i.title+' '+(d.items.find(s=>s.id===i.id)?.title||''))).forEach(i=>{
-                Object.assign(i,{flight:false,title:d.items.find(s=>s.id===i.id)?.title||'Leave for the airport',preferred:w.leave,duration:w.road,manualTime:true});delete i.textTime;delete i.detail;
+                Object.assign(i,{flight:false,title:d.items.find(s=>s.id===i.id)?.title||tx('Leave for the airport'),preferred:w.leave,duration:w.road,manualTime:true});delete i.textTime;delete i.detail;
             });
             d.items.filter(i=>i.flightDirection).forEach(i=>{if(!stored.items.some(s=>s.id===i.id))stored.items.push(convert(i));});
         });
@@ -714,7 +720,7 @@ function mount(root, ctx = {}) {
         const title=String(item.title||'Activity');
         const place=String(item.place&&item.place!=='Other'?item.place:title.split(/ [—–] /).at(-1)).replace(/(?: (?:Center|Centre|State Monument))+$/i,'').trim();
         const text=/diving/i.test(reason)?'Dive too close to flight':place+(/closed/i.test(reason)?' closed '+weekday(on):' outside hours');
-        message.innerHTML='<span data-testid="blocked-reason">'+esc(text)+'</span>'+'<span class="db-blocked-actions">'+(suggestion?'<button type="button" data-testid="blocked-suggest">Add to '+weekday(suggestion)+'</button>':'')+'<button type="button" data-testid="blocked-dismiss" aria-label="Dismiss">×</button></span>';
+        message.innerHTML='<span data-testid="blocked-reason">'+esc(text)+'</span>'+'<span class="db-blocked-actions">'+(suggestion?'<button type="button" data-testid="blocked-suggest">'+tx('Add to')+' '+weekday(suggestion)+'</button>':'')+'<button type="button" data-testid="blocked-dismiss" aria-label="Dismiss">×</button></span>';
         const destination=origin||root.querySelector('[data-db-id="'+item.id+'"]')||root.querySelector('[data-testid=db-day-list]');
         root.querySelector('dialog[open]')?.close();
         destination.append(message);
@@ -733,7 +739,7 @@ function mount(root, ctx = {}) {
         const identity = spec.sourceId || base?.sourceId || base?.id || ('own:' + String(spec.title || '').trim().toLowerCase());
 
         let item = base ? clone(base) : {title:String(spec.title || '').trim().slice(0,100), place:spec.place || 'Other', duration:Number(spec.duration) || 60, estimate:true, custom:true};
-        if (!item.title) return {ok:false, reason:'Name the activity'};
+        if (!item.title) return {ok:false, reason:tx('Name the activity')};
         if(spec.wellness)item.wellness=clone(spec.wellness);
         Object.assign(item, {sourceId:identity, preferred:null, locked:false, closed:spec.closed || item.closed,hours:spec.hours || item.hours, rules:spec.rules || item.rules || [], tags:spec.tags || item.tags || []});
         delete item.textTime; delete item.flight;
@@ -746,7 +752,7 @@ function mount(root, ctx = {}) {
         save();
         render({id: item.id, zone: 'day'});
         if (spec.schedule) openTransfer(item.id, 'tray', 'schedule');
-        announce(item.title + ' added. This does not book the stop.');
+        announce(tx(item.title) + ' ' + tx('added. This does not book the stop.'));
         return {ok: true, id: item.id};
     }
     function announce(message) {
@@ -849,7 +855,7 @@ function mount(root, ctx = {}) {
         const index = list.findIndex(i => i.id === id);
         const name = tx(list[index].title);
         if (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return name + '，第 ' + (index + 1) + ' 个，共 ' + list.length + ' 个。';
-        return `${list[index].title}, position ${index + 1} of ${list.length}.`;
+        return `${tx(list[index].title)}, ${tx('position')} ${index + 1} ${tx('of')} ${list.length}.`;
     }
     function lockButton(i, title, uid) {
         if (fixedBooking(i)) return `<span class="db-lock-toggle db-fixed-lock" data-testid="db-lock"><span data-testid="db-locked-tag">${icons.lock}<small>${tx('Locked')}</small></span></span>`;
@@ -882,7 +888,7 @@ function mount(root, ctx = {}) {
         const blocker = tray ? (i.rules || []).find(r => !r.optional && !r.unconfirmed && r.minAge && (Array.isArray(ctx.ages)?ctx.ages:[]).filter(function(x){return (typeof x==='number'||typeof x==='string')&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=110;}).map(Number).some(age => age < r.minAge)) : null;
         const detail = yours ? '' : ((ctx.detail ? ctx.detail(src, on, i) : '') + (tray ? (i.rules || []).map(r => `<p>${esc(r.text || r)}</p>`).join('') : ''));
         const open = !!detail && (print || session.open.has(on + '|' + i.id));
-        const title = i.flight&&!ctx.flightAnswers?.flightsStep?(flightDirection==='arrival'?'Sample · lands ~5:30 PM':'Sample · departs ~10:00 AM'):(!tray && ctx.titleFor && ctx.titleFor(src, on, i)) || i.title;
+        const title = i.flight&&!ctx.flightAnswers?.flightsStep?(flightDirection==='arrival'?tx('Sample · lands ~5:30 PM'):tx('Sample · departs ~10:00 AM')):(!tray && ctx.titleFor && ctx.titleFor(src, on, i)) || i.title;
         // Arrival/Return supplies direction; retain full wording for assistive technology.
         const cardTitle = flightDirection ? title.replace(/\b(?:lands|departs)\s*/i, '') : title;
         const viewTitle = (i.custom || i.userEdited) ? title : tx(title);
@@ -893,7 +899,7 @@ function mount(root, ctx = {}) {
             i.kind === 'prep' && 'db-prep', i.flex && 'db-free', detail && 'db-expandable', open && 'is-open',
             picked?.id === i.id && picked.zone === (tray ? 'tray' : 'day') && 'db-picked'].filter(Boolean).join(' ');
         const moves = tray ? button('handle', title) + `<button type="button" data-testid="schedule-item" data-db-action="schedule">${i.needsTime ? tx('Pick a time') : tx('Schedule')}</button>${i.needsTime ? '<small>'+tx('Needs a time')+'</small>' : ''}` : (movable ? button('handle', title) + button('up', title) + button('down', title) + button('remove', title) : '');
-        const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">Add it again</button><button type="button" data-db-action="move-day">Move to another day</button></div>' : '';
+        const actions = !tray && !print && i.kind !== 'prep' ? '<div class="db-item-actions"><button type="button" data-db-action="again">'+tx('Add it again')+'</button><button type="button" data-db-action="move-day">'+tx('Move to another day')+'</button></div>' : '';
         const lockChip = i.locked ? '<span class="db-lock"><svg width="12" height="14" viewBox="0 0 14 16" aria-hidden="true"><path d="M3 7V4a4 4 0 018 0v3M1 7h12v8H1Z" fill="none" stroke="currentColor"/></svg> '+tx('Locked')+'</span>' : '';
         const menuLabels = {up: 'Move up', down: 'Move down', remove: 'Remove from day', delete: 'Delete booking'};
         const menuMoves = (moves + (i.custom && !print ? button('delete', title) : '')).replace(/<button[^>]*data-db-action="handle"[\s\S]*?<\/button>/,'').replace(/(<button[^>]*data-db-action="([^"]+)"[^>]*>)([\s\S]*?)(<\/button>)/g,
@@ -929,7 +935,7 @@ function mount(root, ctx = {}) {
         return `<div class="${classes}" data-testid="db-pair" data-db-id="${esc(i.id)}" data-db-zone="${tray ? 'tray' : 'day'}"${i.custom || i.userEdited ? ' data-user-content' : ''}${src ? ` data-db-source="${esc(src)}"` : ''}${described}${i.locked && !print ? ' tabindex="0" aria-label="' + esc(viewTitle + '. ' + tx(lockedLabel)) + '"' : ''}>
             ${media}
             <div class="db-activity" data-testid="db-activity">
-                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="${tx('Flight time')}" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>Requires age ${esc(blocker.minAge)}+</small>` : ''}
+                ${heading}${yours ? '<em class="db-yours-label">' + tx('Yours') + '</em>' : ''}${elIcons}${tray ? '' : `<div class="db-meta">${timeEl}${autoTag}${canLock ? (i.locked ? `<span class="db-mini-lock" aria-hidden="true">${icons.lock}</span>` : '') : lockChip}${placeText && !transport ? `<small class="db-place">${placeText}</small>` : ''}</div>`}${flightEdit?`<input type="hidden" aria-label="${tx('Flight time')}" data-testid="db-flight-time" value="${Number.isFinite(i.preferred)?String(Math.floor(i.preferred/60)).padStart(2,'0')+':'+String(i.preferred%60).padStart(2,'0'):''}"><span data-testid="add-flight-time"><button type="button" data-testid="edit-flight" aria-haspopup="dialog" ${ctx.shared?'disabled':''}>${tx('Edit flight')}</button></span>`:''}${blocker ? `<small>${tx('Requires age')} ${esc(blocker.minAge)}+</small>` : ''}
 
                 ${!tray && i.detail ? `<small>${esc(i.detail)}</small>` : ''}
                 ${tray && !canLock ? lockChip : ''}
@@ -960,7 +966,7 @@ function mount(root, ctx = {}) {
         const cloud=window.goNowAccount;if(!cloud?.group||cloud.owner())return false;
         if(action==='time'){
             const dialog=document.createElement('dialog');dialog.dataset.testid='group-time-suggestion';
-            dialog.innerHTML='<form><label>Time<input type="time" required name="time"></label><button>Send suggestion</button><button type="button" data-close>'+tx('Cancel')+'</button></form>';
+            dialog.innerHTML='<form><label>'+tx('Time')+'<input type="time" required name="time"></label><button>'+tx('Send suggestion')+'</button><button type="button" data-close>'+tx('Cancel')+'</button></form>';
             document.body.append(dialog);dialog.showModal();dialog.oncancel=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>dialog.remove();
             dialog.querySelector('form').onsubmit=e=>{e.preventDefault();cloud.change(item.id,{time:clock(toTime(dialog.querySelector('input').value)),title:item.title});dialog.remove();};
         }else cloud.change(item.id,{action,title:item.title,...extra});
@@ -984,7 +990,7 @@ function mount(root, ctx = {}) {
         if(item.kind==='travel')return;
         day.items.forEach(ride=>{
             if(ride.kind==='travel' && (ride.place===item.place || ride.to===item.place || ride.from===item.place || ride.title.includes(item.place)) && !ride.routeReview) {
-                ride.title+=' — route changed; review this transfer';ride.routeReview=true;
+                ride.title+=' '+tx('— route changed; review this transfer');ride.routeReview=true;
             }
         });
     }
@@ -1106,15 +1112,15 @@ function mount(root, ctx = {}) {
         const title = tx(mode === 'again' ? 'Add it again' : mode === 'move-day' ? 'Move to another day' : 'Schedule');
         const explanation = tx(mode === 'again' ? 'Creates a separate copy. The original stays where it is.' : mode === 'move-day' ? 'Moves this same item. It leaves the original day.' : '');
         dialog.setAttribute('aria-labelledby', 'db-transfer-title');
-        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form><label>${tx('Target date')}<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
+        dialog.innerHTML = `<h2 id="db-transfer-title">${title}</h2>${explanation ? `<p>${explanation}</p>` : ''}<form novalidate><label>${tx('Target date')}<select name="date">${sourcePlan().days.map(d => `<option value="${d.date}" ${d.date === date ? 'selected' : ''}>${(window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.date(d.date, {month:'short', day:'numeric'}) : d.date}</option>`).join('')}</select></label><label>${tx(mode === 'move-day' ? 'Time on new day' : 'Start clock time (AM/PM)')}${mode === 'schedule' ? '' : ' ' + tx('— optional')}<input name="start" type="time" value="${mode === 'move-day' ? ((n)=>n == null ? '' : String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'))(lastResult.items.find(i => i.id === id)?.start) : ''}" ${mode === 'schedule' ? 'required' : ''}></label>${mode === 'schedule' ? '<label>'+tx('End clock time (AM/PM) — optional')+'<input name="end" type="time"></label><p>'+tx('Start only: end is an estimate from default duration.')+'</p>' : ''}<button>${tx(mode === 'again' ? 'Add a copy' : mode === 'move-day' ? 'Move' : 'Schedule')}</button><button type="button" data-cancel>${tx('Cancel')}</button><p role="alert"></p></form>`;
         root.append(dialog); dialog.showModal();
         dialog.querySelector('[data-cancel]').onclick = () => dialog.remove();
         dialog.querySelector('form').onsubmit = e => {
             e.preventDefault(); const form = e.target, target = form.elements.date.value, start = toTime(form.elements.start.value);
             if(suggesting){const change={action:'move-day',date:target,title:item.title};if(start!==null)change.time=clock(start);window.goNowAccount.change(id,change);dialog.remove();return;}
-            if(mode === 'schedule' && start === null){form.querySelector('[role=alert]').textContent='Pick a start time.';return;}
+            if(mode === 'schedule' && start === null){form.querySelector('[role=alert]').textContent=t('time.needStart');return;}
             const end = form.elements.end?.value ? toTime(form.elements.end.value) : null;
-            if (end !== null && (start === null || end <= start)) { form.querySelector('[role=alert]').textContent = 'End must be after start'; return; }
+            if (end !== null && (start === null || end <= start)) { form.querySelector('[role=alert]').textContent = t('time.endAfterStart'); return; }
             const copy = clone(item);
             if (mode === 'again') copy.id = 'instance-' + Date.now() + '-' + Math.random().toString(36).slice(2,8);
 
@@ -1153,7 +1159,7 @@ function mount(root, ctx = {}) {
             e.preventDefault();const title=form.elements.name.value.trim(),start=toTime(form.elements.start.value),end=form.elements.end.value?toTime(form.elements.end.value):null;
             const note=dialog.querySelector('[role=alert]');
             if(!title || start===null){note.textContent=tx('Add a name and start time');return;}
-            if(end!==null && end<=start){note.textContent='End must be after start';return;}
+            if(end!==null && end<=start){note.textContent=t('time.endAfterStart');return;}
             const item={id:'custom-'+Date.now(),title,preferred:start,duration:end===null?60:end-start,estimate:end===null,place:form.elements.place.value.trim()||'Other',locked:form.elements.booked.checked,booked:form.elements.booked.checked,custom:true,manualTime:true};
             if(block(item,date,on=>addToDay(on,{...item,time:clock(start)}),dialog))return;
             const d=current();
@@ -1496,14 +1502,14 @@ function mount(root, ctx = {}) {
         const item = current().items.find(i => i.id === id);
         if (!item || !lockable(item) || fixedBooking(item)) return;
         const shown = lastResult.items.find(i => i.id === id);
-        if (item.locked && item.userLocked) { confirmUnlock(item, () => { save(); render({id, zone:'day', action:'lock'}); announce('Unlocked ' + item.title + ' — it moves with the day again.'); }); return; }
+        if (item.locked && item.userLocked) { confirmUnlock(item, () => { save(); render({id, zone:'day', action:'lock'}); announce(tx('Unlocked') + ' ' + tx(item.title) + ' ' + tx('— it moves with the day again.')); }); return; }
         const locked = toggleLock(item, shown);
         window.goNowAccount?.lock(id,locked);
         save();
         const result = render({id, zone: 'day', action: 'lock'});
         const now = result.items.find(i => i.id === id);
         if (!locked && editingTime === date + '|' + id) root.querySelector('[data-testid=activity-time-form] [name=start]')?.focus();
-        announce(locked ? `Locked ${item.title} at ${now && now.start != null ? range(now.start, now.end) : 'its time'}.` : `Unlocked ${item.title} — it moves with the day again.`);
+        announce(locked ? `${tx('Locked')} ${tx(item.title)} ${tx('at')} ${now && now.start != null ? range(now.start, now.end) : tx('its time')}.` : `${tx('Unlocked')} ${tx(item.title)} ${tx('— it moves with the day again.')}`);
     }
 
     // The popup stays in the card for action lookup and drag delegation, outside the controls row.
@@ -1649,7 +1655,7 @@ function mount(root, ctx = {}) {
         const a={...(ctx.flightAnswers||{})};window.GoNowFlights.migrate(a);
         // Keep the curated sample's times until the traveler edits them.
         if(!a.flightsStep&&sourcePlan().id==='oahu-demo-2026-11'){a.arrivalTime ||= '17:30';a.returnTime ||= flightTime||'';}
-        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>Edit flights</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>Save flights</button><button data-close-flights>'+tx('Cancel')+'</button>';document.body.append(sheet);
+        const sheet=document.createElement('dialog');sheet.className='flight-sheet';sheet.innerHTML='<h2>'+tx('Edit flights')+'</h2>'+window.GoNowFlights.fields(a,esc)+'<button data-save-flights>'+tx('Save flights')+'</button><button data-close-flights>'+tx('Cancel')+'</button>';document.body.append(sheet);
         const close=()=>{sheet.close();sheet.remove();root.querySelector('[data-testid=edit-flight]')?.focus();};
         sheet.querySelector('[data-close-flights]').onclick=close;sheet.oncancel=e=>{e.preventDefault();close();};
         sheet.querySelector('[data-save-flights]').onclick=()=>{
@@ -1664,7 +1670,7 @@ function mount(root, ctx = {}) {
                 // Keep that card as the ride, and give the flight its own anchor.
                 if(index&&anchor?.kind==='travel'){
                     const source=d.items.find(i=>i.id===anchor.id);
-                    Object.assign(anchor,{flight:false,title:source?.title||'Leave for the airport',preferred:fw.leave,duration:fw.road,manualTime:true});
+                    Object.assign(anchor,{flight:false,title:source?.title||tx('Leave for the airport'),preferred:fw.leave,duration:fw.road,manualTime:true});
                     delete anchor.textTime;delete anchor.detail;anchor=null;
                 }
                 if(!anchor){anchor=convert({id:direction+'-flight',title:'Flight',kind:'flight',time:clock(at),duration:0});stored.items.push(anchor);}
@@ -1704,7 +1710,7 @@ function mount(root, ctx = {}) {
             // The last field the traveler edited wins; Start alone keeps the duration.
             const length = form.dataset.lastManual === 'end' && end !== null ? end - start : Number(durationField.value) || (end !== null ? end - start : item.duration);
             if (start === null || !Number.isFinite(length) || length <= 0 || start + length > 1440 || !form.checkValidity()) {
-                form.querySelector('[role=alert]').textContent = 'Enter valid times. End must be after start.';
+                form.querySelector('[role=alert]').textContent = t('time.invalid');
                 form.setAttribute('aria-invalid','true');
                 [form.elements.start, endField, durationField].forEach(field => field.setAttribute('aria-invalid','true')); return;
             }
@@ -1754,7 +1760,7 @@ function mount(root, ctx = {}) {
                 const list = listFor(zone);
                 const index = list.findIndex(i => i.id === id);
                 render({id, zone});
-                announce(`Picked up ${list[index].title}. Position ${index + 1} of ${list.length}.`);
+                announce(`${tx('Picked up')} ${tx(list[index].title)}. ${tx('Position')} ${index + 1} ${tx('of')} ${list.length}.`);
             }
         } else if (picked && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
             e.preventDefault();

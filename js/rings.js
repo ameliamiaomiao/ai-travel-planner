@@ -72,6 +72,7 @@
   function shortNight(sleep,goal){return sleep<.85*goal || (goal-sleep)*60>60+1e-7;}
   function clock(n){n=(n%1440+1440)%1440;return (Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n>=720?' PM':' AM');}
   function zh(){return typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';}
+  function tx(s){return zh()?window.GoNowI18n.phrase(s):s;}
   function showClock(n){return zh()?window.GoNowI18n.time(n):clock(n);}
   function proposal(items,direction){
     const sorted=(items||[]).filter(i=>Number.isFinite(i.start)&&Number.isFinite(i.end)).sort((a,b)=>a.start-b.start);
@@ -114,7 +115,7 @@
     }).join(zh()?'，':', ');
     const rings=keys.map(function(k,i){return '<circle cx="50" cy="50" r="'+(44-i*11)+'" stroke="var(--soft)"/><circle class="ring-'+k+'" cx="50" cy="50" r="'+(44-i*11)+'" pathLength="100" stroke="var(--'+k+')" stroke-dasharray="'+(result[k]*100).toFixed(1)+' 100"/>';}).join('');
     const values=compact?(fly?(zh()?'睡眠 '+duration+' · '+esc(flightShown):'Sleep '+duration+' · '+esc(flightShown)):summaryHTML(result.values)):'<div class="ring-values">'+keys.map(function(k){return '<div class="ring-value ring-value-'+k+'"><strong>'+(k==='sleep'?sleepTime(result.values[k]):Math.round(result.values[k])+unit)+'</strong><span>'+labels[k]+'</span>'+(fly?'':'<small>'+(zh()?'目标 ':'goal ')+(k==='sleep'?sleepGoal(result.goals[k]):result.goals[k]+unit)+'</small>')+'</div>';}).join('')+'</div>';
-    return '<figure class="wellness-rings'+(compact?' compact-rings':'')+'" data-testid="wellness-rings"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(aria)+'"><g transform="rotate(-90 50 50)" fill="none" stroke-width="7" stroke-linecap="round">'+rings+'</g></svg>'+(compact?'<span class="compact-values">'+values+'</span>':values)+(options.caption===false?'':'<figcaption>'+(zh()?'这是计划估算，不是医疗建议':'Plan estimates, not medical advice')+'</figcaption>')+advice+panel+'</figure>';
+    return '<figure class="wellness-rings'+(compact?' compact-rings':'')+'" data-testid="wellness-rings"><svg viewBox="0 0 100 100" role="img" aria-label="'+esc(aria)+'"><g transform="rotate(-90 50 50)" fill="none" stroke-width="7" stroke-linecap="round">'+rings+'</g></svg>'+(compact?'<span class="compact-values">'+values+'</span>':values)+(options.caption===false?'':'<figcaption>'+(zh()?'这是计划估算，不是医疗建议':tx('Plan estimates, not medical advice'))+'</figcaption>')+advice+panel+'</figure>';
   }
   if(root.document)root.document.addEventListener('click',e=>{const b=e.target.closest('[data-testid="ring-breakdown-toggle"]');if(!b)return;const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(open));root.document.getElementById(b.getAttribute('aria-controls')).hidden=!open;});
   root.GoNowRings={summary,LEVEL_GOALS,selectLevel,scoreDay,render,shortNight,proposal,freeGap,clock};

@@ -48,6 +48,26 @@ GoNowI18n.add('en', {
     'weather.lastYear': 'Last year {hi} / {lo}',
     'weather.forecast': '{hi} / {lo}',
     'weather.rain': '{pct}% rain',
-    'weather.rainy': 'rainy'
+    'weather.rainy': 'rainy',
+    'pick.hours': 'Hours',
+    'pick.closed': 'Closed',
+    'pick.howLong': 'How long',
+    'pick.price': 'Price',
+    'pick.booked': 'Booked',
+    'pick.sampleMenu': 'Sample menu',
+    'pick.sampleReviews': 'Example reviews',
+    'pick.exampleDish': 'Example dish',
+    'pick.add': 'Add',
+    'pick.remove': 'Remove',
+    'pick.effort': 'Effort',
+    'pick.openMap': 'Open in map',
+    'pick.hoursMissing': 'Hours not listed',
+    'pick.onGoogle': 'on Google',
+    'activities.close': 'Close activities',
+    'pack.progress': 'Packed {packed} of {total}',
+    'pack.allDone': ' — All packed. Have a great trip.',
+    'time.needStart': 'Pick a start time.',
+    'time.endAfterStart': 'End must be after start',
+    'time.invalid': 'Enter valid times. End must be after start.'
   }
 });

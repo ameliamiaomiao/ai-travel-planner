@@ -178,6 +178,12 @@ function startServer() {
     await click('[data-testid=pick-next]');
     await waitFor(`!!document.querySelector('[data-testid=pick-food]')`, 'restaurants');
     await grab(width, 'pick-food');
+    await click('[data-pick-info]');
+    await waitFor(`!!document.querySelector('[data-testid=pick-details]')`, 'restaurant detail');
+    const detail = await evalJs(`document.querySelector('[data-testid=pick-details]').innerText`);
+    if (!/营业时间/.test(detail) || !/示例菜单/.test(detail) || !/示例评论/.test(detail)) throw new Error('restaurant detail missing Chinese headings: ' + detail.slice(0, 180));
+    await grab(width, 'restaurant-detail');
+    await evalJs(`document.getElementById('pick-close') && document.getElementById('pick-close').click()`);
     await click('[data-testid=pick-next]');
     await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'generated plan');
     await grab(width, 'generated-plan');
@@ -234,6 +240,8 @@ function startServer() {
       await click('[data-testid=confirm-plan]');
       await waitFor(`!!document.querySelector('[data-testid=trip-prep]')`, 'prep');
       await grab(width, 'prep');
+      const packed = await evalJs(`(document.getElementById('packing-status')||{}).textContent||''`);
+      if (!/已打包 \d+ \/ \d+/.test(packed)) throw new Error('packing status not Chinese: ' + packed);
       const add = await evalJs(`var b=document.querySelector('[data-testid=packing-add]'); if(b){b.click(); true;} else false`);
       if (add) { await sleep(200); await grab(width, 'prep-add'); await evalJs(`var b=document.querySelector('[data-testid=form-cancel]'); if(b)b.click();`); }
       const clear = await evalJs(`var b=document.querySelector('[data-testid=reset-packing]'); if(b){b.click(); true;} else false`);
@@ -245,7 +253,7 @@ function startServer() {
     const draft = {id:'draft-1', destination:'Hawaii', title:'Hawaii', start:'2026-12-20', end:'2026-12-24', answers:{destination:'Hawaii', who:'couple', budget:2000, mode:'trip'}, plan:{id:'hawaii', title:'Hawaii', days:[{date:'2026-12-20', items:[]}]}, snapshot:null};
     const ready = {id:'ready-1', destination:'Oahu', title:'Oahu', start:'2026-11-01', end:'2026-11-05', answers:{destination:'Oahu', who:'solo', budget:4000, mode:'trip', origin:'Los Angeles'}, plan:{id:'oahu-ready', title:'Oahu', days:[{date:'2026-11-01', items:[]}]}, snapshot:{at:'2026-10-01'}};
     const soon = {id:'soon-1', destination:'Honolulu', title:'Honolulu', start:'2026-12-28', end:'2026-12-30', answers:{destination:'Honolulu', who:'friends', budget:1500, mode:'local'}, plan:{id:'hnl', title:'Honolulu', days:[{date:'2026-12-28', items:[]}]}, snapshot:{at:'2026-10-02'}};
-    return which === 'one' ? [draft] : [draft, ready, soon];
+    return which === 'zero' ? [] : which === 'one' ? [draft] : [draft, ready, soon];
   }
   async function mockAccount(lang) {
     const person = lang === 'zh-Hans' ? '小山' : 'Alex';
@@ -264,7 +272,7 @@ function startServer() {
     await evalJs('localStorage.clear()');
     await evalJs('localStorage.setItem("gonow:trips", ' + JSON.stringify(JSON.stringify(tripList(which))) + ')');
     await send('Page.navigate', {url: base + '?lang=' + lang + '&fast=1#home'});
-    await waitFor(`!!document.querySelector('[data-testid=dashboard]')`, 'dashboard ' + which);
+    await waitFor(which === 'zero' ? `!!document.querySelector('[data-testid=home-screen]')` : `!!document.querySelector('[data-testid=dashboard]')`, 'dashboard ' + which);
     await mockAccount(lang);
     await evalJs(`window.__gonow && window.__gonow.go('home')`);
     await sleep(250);
@@ -272,12 +280,16 @@ function startServer() {
   for (const lang of ['zh-Hans', 'en']) {
     for (const width of [320, 390, 1280]) {
       await send('Emulation.setDeviceMetricsOverride', {width, height: width < 700 ? 800 : 900, deviceScaleFactor: 1, mobile: width < 700});
-      for (const which of ['one', 'three']) {
+      for (const which of ['zero', 'one', 'three']) {
         await openState(lang, which);
         if (lang === 'zh-Hans') {
           const before = (found[width] || []).length;
           const rawBefore = rawSeen[width] ? rawSeen[width].size : 0;
           await grab(width, lang + '-dash-' + which);
+          if (which === 'three') {
+            const text = await evalJs('document.body.innerText');
+            if (!text.includes('檀香山') || text.includes('火奴鲁鲁')) throw new Error('Honolulu must render as 檀香山');
+          }
           stateReport.push(lang + ' ' + width + ' dash-' + which + ' raw ' + ((rawSeen[width] ? rawSeen[width].size : 0) - rawBefore) + ' filtered ' + ((found[width] || []).length - before));
         } else {
           const raw = await evalJs('(' + LEAK_JS + ')()');
@@ -304,6 +316,40 @@ function startServer() {
       await pageScan('community', `window.__gonow && window.__gonow.go('community')`);
       await pageScan('signin', `window.GoNowAccounts && window.GoNowAccounts.signin()`);
       await evalJs(`var d=document.querySelector('[data-testid=sign-in-sheet]'); if(d&&d.open)d.close();`);
+      if (lang === 'zh-Hans') {
+        await evalJs('localStorage.clear()');
+        await send('Page.navigate', {url: base + '?lang=zh-Hans&fast=1'});
+        await waitFor(`!!document.querySelector('[data-testid=demo-oahu]')`, 'home for draft');
+        await openDemo();
+        await evalJs(`window.__gonow.go('draft')`);
+        await waitFor(`!!document.querySelector('[data-testid=draft-screen]')`, 'draft');
+        await click('[data-testid=tray-toggle]');
+        await sleep(250);
+        const closeLabel = await evalJs(`(document.querySelector('[data-testid=tray-close]')||{}).textContent||''`);
+        if (closeLabel !== '关闭活动') throw new Error('activities close label: ' + closeLabel);
+        await grab(width, 'activities');
+        await evalJs(`(()=>{var b=document.querySelector('[data-testid=db-remove]'); if(b) b.click();})()`);
+        await sleep(200);
+        await click('[data-testid=tray-toggle]');
+        await sleep(200);
+        const scheduled = await evalJs(`(()=>{var b=document.querySelector('[data-testid=schedule-item]'); if(!b) return false; b.click(); return true;})()`);
+        if (!scheduled) throw new Error('schedule editor did not open');
+        if (scheduled) {
+          await waitFor(`!!document.querySelector('[data-testid=schedule-dialog]')`, 'schedule dialog');
+          await evalJs(`var f=document.querySelector('[data-testid=schedule-dialog] form'); f.elements.start.value=''; f.requestSubmit();`);
+          await sleep(150);
+          const need = await evalJs(`(document.querySelector('[data-testid=schedule-dialog] [role=alert]')||{}).textContent||''`);
+          if (need !== '请选择开始时间。') throw new Error('start-time error: ' + need);
+          await grab(width, 'time-need-start');
+          await evalJs(`var f=document.querySelector('[data-testid=schedule-dialog] form'); f.elements.start.value='15:00'; if(f.elements.end) f.elements.end.value='14:00'; f.requestSubmit();`);
+          await sleep(150);
+          const order = await evalJs(`(document.querySelector('[data-testid=schedule-dialog] [role=alert]')||{}).textContent||''`);
+          if (!order.includes('结束时间必须晚于开始时间')) throw new Error('end-after-start error: ' + order);
+          await grab(width, 'time-end-order');
+          await evalJs(`document.querySelectorAll('dialog[open]').forEach(d=>{d.close(); d.remove();});`);
+        }
+        stateReport.push(lang + ' ' + width + ' activities+time raw scanned');
+      }
     }
   }
   console.log('state scans\\n' + stateReport.join('\\n'));
