@@ -127,8 +127,44 @@ function scanHtml(src) {
   return hits;
 }
 
+function exampleCoverage() {
+  const src = fs.readFileSync(path.join(root, 'js/community-examples.js'), 'utf8');
+  const sandbox = {window: {}};
+  sandbox.window = sandbox;
+  require('vm').createContext(sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8'), sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'locales/en.js'), 'utf8'), sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'locales/zh-Hans.js'), 'utf8'), sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'locales/content/zh-Hans/phrases.js'), 'utf8'), sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'locales/content/zh-Hans/businesses.js'), 'utf8'), sandbox);
+  require('vm').runInContext(fs.readFileSync(path.join(root, 'js/business-names.js'), 'utf8'), sandbox);
+  require('vm').runInContext(src, sandbox);
+  const I = sandbox.window.GoNowI18n || sandbox.GoNowI18n;
+  I.setLang('zh-Hans');
+  const names = sandbox.window.GoNowBusinessNames;
+  const brands = ['Uber', 'Twin Fin', 'International Market Place', 'HNL', 'UTV'];
+  const missing = [];
+  function shown(text) {
+    const phrased = I.phrase(text);
+    if (phrased !== text) return phrased;
+    return names ? names.display(text, 'zh-Hans') : text;
+  }
+  for (const post of sandbox.window.GONOW_COMMUNITY_EXAMPLES || []) {
+    const bits = [post.title, post.line, post.destination, post.note, post.place];
+    for (const day of post.days || []) { bits.push(day.theme); bits.push(...(day.stops || [])); }
+    for (const bit of bits.filter(Boolean)) {
+      let rest = shown(bit);
+      for (const brand of brands) rest = rest.split(brand).join(' ');
+      rest = rest.replace(/（[^）]*）/g, ' ');
+      if (/[A-Za-z]{3,}/.test(rest)) missing.push('community example missing zh-Hans: ' + bit);
+    }
+  }
+  return missing;
+}
+
 const hits = [];
 hits.push(...scanHtml(fs.readFileSync(path.join(root, 'index.html'), 'utf8')));
+hits.push(...exampleCoverage());
   for (const name of fs.readdirSync(path.join(root, 'js')).sort()) {
   if (!name.endsWith('.js') || name === 'i18n.js') continue;
   hits.push(...scanJs(path.join(root, 'js', name), fs.readFileSync(path.join(root, 'js', name), 'utf8')));

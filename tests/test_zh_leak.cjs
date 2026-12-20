@@ -314,6 +314,27 @@ function startServer() {
       }
       await pageScan('profile', `window.__gonow && window.__gonow.go('profile')`);
       await pageScan('community', `window.__gonow && window.__gonow.go('community')`);
+      if (lang === 'zh-Hans') {
+        const langAttr = await evalJs('document.documentElement.lang');
+        if (langAttr !== 'zh-Hans') throw new Error('html lang is ' + langAttr);
+        for (const tab of ['trip', 'checkin', 'all']) {
+          await click('[data-testid=community-tab-' + (tab === 'all' ? 'foryou' : tab) + ']');
+          await sleep(200);
+          await grab(width, lang + '-community-' + tab);
+        }
+        await evalJs(`document.querySelector('[data-testid=community-card]') && document.querySelector('[data-testid=community-card]').click()`);
+        await waitFor(`!!document.querySelector('[data-testid=community-details]')`, 'community detail');
+        await grab(width, lang + '-community-detail');
+        await evalJs(`var d=document.querySelector('[data-testid=community-details]'); if(d&&d.open)d.close();`);
+        const dup = [1,2,3,4].map(n => ({id:'hw-'+n, destination:'Hawaii', title:'Hawaii', start:'2026-12-20', end:'2026-12-24', answers:{destination:'Hawaii', who:'couple', budget:2000, mode:'trip'}, plan:{id:'hawaii-'+n, title:'Hawaii', days:[{date:'2026-12-20', items:[]}]}}));
+        await evalJs('localStorage.setItem("gonow:trips", ' + JSON.stringify(JSON.stringify(dup)) + ')');
+        await send('Page.navigate', {url: base + '?lang=zh-Hans&fast=1#home'});
+        await waitFor(`!!document.querySelector('[data-testid=dashboard]')`, 'duplicate hawaii');
+        const titles = await evalJs(`[...document.querySelectorAll('.trip-title')].map(n=>n.textContent.trim())`);
+        if (!titles.includes('夏威夷') || !titles.includes('夏威夷 · 2') || !titles.includes('夏威夷 · 3') || !titles.includes('夏威夷 · 4')) throw new Error('duplicate Hawaii titles: ' + titles.join(' | '));
+        if (titles.some(title => /Hawaii/.test(title))) throw new Error('Hawaii stayed English: ' + titles.join(' | '));
+        await grab(width, lang + '-dash-dup');
+      }
       await pageScan('signin', `window.GoNowAccounts && window.GoNowAccounts.signin()`);
       await evalJs(`var d=document.querySelector('[data-testid=sign-in-sheet]'); if(d&&d.open)d.close();`);
       if (lang === 'zh-Hans') {

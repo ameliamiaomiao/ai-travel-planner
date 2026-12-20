@@ -351,12 +351,13 @@
   function boot() {
     var fromUrl = '';
     try { fromUrl = canonLang(new URLSearchParams(location.search).get('lang') || ''); } catch (e) {}
-    if (fromUrl) { lang = fromUrl; urlLocked = true; return; }
+    if (fromUrl) { lang = fromUrl; urlLocked = true; if (typeof document !== 'undefined') document.documentElement.lang = lang; return; }
     var saved = '';
     try { saved = localStorage.getItem('gonow:lang') || ''; } catch (e) {}
-    if (saved === 'zh-Hans' || saved === 'en') { lang = saved; explicit = true; return; }
+    if (saved === 'zh-Hans' || saved === 'en') { lang = saved; explicit = true; if (typeof document !== 'undefined') document.documentElement.lang = lang; return; }
     var nav = (typeof navigator !== 'undefined' && navigator.languages) || [];
     lang = negotiate(nav);
+    if (typeof document !== 'undefined') document.documentElement.lang = lang;
   }
   function add(tag, pack) { locales[tag] = pack || {meta: {}, messages: {}}; }
   function addContent(tag, id, pack) {
