@@ -4,6 +4,7 @@
    - Icons: 1.5px line icons (no emoji).
    - Motion: press-spring (CSS), vote burst, count-up ring numbers. All respect prefers-reduced-motion.
    Feel values are stored on this device only ('gonow.feel.v1': {date: 0..1, last: 0..1}). */
+function tx(s){var I=window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;}
 (function(root){
   'use strict';
   // ---------- colour math (sRGB hex <-> OKLCH) ----------
@@ -100,9 +101,9 @@
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function dialHTML(date){
     const v=valueFor(date),n=Math.round(v*100),label=LABEL[stateName(v)];
-    return '<div class="state-dial" data-testid="state-dial" data-date="'+esc(date)+'"><div class="state-dial-head"><label for="feel-'+esc(date)+'">How do you feel?</label><span class="state-dial-value" data-testid="state-dial-value" aria-hidden="true">'+label+'</span></div>'+
+    return '<div class="state-dial" data-testid="state-dial" data-date="'+esc(date)+'"><div class="state-dial-head"><label for="feel-'+esc(date)+'">'+tx('How do you feel?')+'</label><span class="state-dial-value" data-testid="state-dial-value" aria-hidden="true">'+label+'</span></div>'+
       '<input id="feel-'+esc(date)+'" type="range" min="0" max="100" step="1" value="'+n+'" data-testid="feel-dial" aria-valuetext="'+label+'">'+
-      '<div class="state-dial-scale" aria-hidden="true"><span>Low</span><span>Steady</span><span>High</span></div></div>';
+      '<div class="state-dial-scale" aria-hidden="true"><span>'+tx('Low')+'</span><span>'+tx('Steady')+'</span><span>'+tx('High')+'</span></div></div>';
   }
   function bindDials(scope){
     (scope||doc).querySelectorAll('[data-testid=feel-dial]:not([data-bound])').forEach(input=>{

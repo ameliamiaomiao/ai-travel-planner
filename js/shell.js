@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 const app = () => window.__gonow;
+const tx = s => (window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') ? window.GoNowI18n.phrase(s) : s;
 const toggle = document.getElementById('nav-toggle'), drawer = document.getElementById('nav-drawer');
 function current(){ const s = app()?.state.screen; return s === 'community' || s === 'profile' ? s : s === 'home' ? 'home' : ''; }
 function mark(){ drawer.querySelectorAll('[data-nav]').forEach(b => { if (b.dataset.nav === current()) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
@@ -26,7 +27,7 @@ drawer.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => {
 // Start over: a small in-page text button only while a trip is in progress.
 const confirmBox = document.createElement('dialog'); confirmBox.className = 'confirm-sheet'; confirmBox.dataset.testid = 'start-over-confirm';
 confirmBox.setAttribute('aria-labelledby', 'start-over-title');
-confirmBox.innerHTML = '<h2 id="start-over-title">Clear this trip and start over?</h2><p class="muted">Your saved trips stay in Your trips.</p><div class="row"><button type="button" class="primary" data-testid="start-over-yes">Start over</button><button type="button" class="outline" data-testid="start-over-no">Cancel</button></div>';
+confirmBox.innerHTML = '<h2 id="start-over-title">'+tx('Clear this trip and start over?')+'</h2><p class="muted">'+tx('Your saved trips stay in Your trips.')+'</p><div class="row"><button type="button" class="primary" data-testid="start-over-yes">'+tx('Start over')+'</button><button type="button" class="outline" data-testid="start-over-no">'+tx('Cancel')+'</button></div>';
 document.body.append(confirmBox);
 confirmBox.querySelector('[data-testid=start-over-no]').onclick = () => confirmBox.close();
 confirmBox.querySelector('[data-testid=start-over-yes]').onclick = () => { confirmBox.close(); app().restart(); };
@@ -36,7 +37,7 @@ function update(){
   let bar = view.querySelector('[data-testid=start-over]');
   if (want && !bar) {
     const host = view.querySelector('.shell') || view.firstElementChild || view;
-    host.insertAdjacentHTML('afterbegin', '<div class="flow-tools"><button type="button" class="text-button" data-testid="start-over">Start over</button></div>');
+    host.insertAdjacentHTML('afterbegin', '<div class="flow-tools"><button type="button" class="text-button" data-testid="start-over">'+(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'?window.GoNowI18n.phrase('Start over'):'Start over')+'</button></div>');
     bar = view.querySelector('[data-testid=start-over]');
     bar.onclick = () => confirmBox.showModal();
   } else if (!want && bar) bar.closest('.flow-tools').remove();
@@ -46,8 +47,8 @@ new MutationObserver(() => update()).observe(document.getElementById('view'), {c
 
 // Sign-in nudge: once per session, for guests, when they start planning.
 const SEEN = 'gonow:signin-nudge';
-const nudge = document.createElement('dialog'); nudge.className = 'nudge-sheet'; nudge.dataset.testid = 'signin-nudge'; nudge.setAttribute('aria-label', 'Sign in');
-nudge.innerHTML = '<p>Sign in to sync across devices and plan with friends.</p><div class="row"><button type="button" class="primary" data-testid="nudge-sign-in">Sign in</button><button type="button" class="outline" data-testid="nudge-not-now">Not now</button></div>';
+const nudge = document.createElement('dialog'); nudge.className = 'nudge-sheet'; nudge.dataset.testid = 'signin-nudge'; nudge.setAttribute('aria-label', tx('Sign in'));
+nudge.innerHTML = '<p>'+tx('Sign in to sync across devices and plan with friends.')+'</p><div class="row"><button type="button" class="primary" data-testid="nudge-sign-in">'+tx('Sign in')+'</button><button type="button" class="outline" data-testid="nudge-not-now">'+tx('Not now')+'</button></div>';
 document.body.append(nudge);
 let resume = null, waiting = 0, viaButton = false;
 const guest = () => !(window.goNowAccount && window.goNowAccount.user);

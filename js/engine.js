@@ -1,5 +1,6 @@
 (function() {
     'use strict';
+    function tx(s){var I=typeof window!=='undefined'&&window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;}
     var clone=function(x) {
         return JSON.parse(JSON.stringify(x));
     };
@@ -277,7 +278,15 @@
         return n>0?n:2;
     }
     function planMeta(start, end, n, a) {
-        var parts=[dateRange(start, end), n+' days'], who=knownWho(a), ages=knownAges(a);
+        var who=knownWho(a), ages=knownAges(a);
+        if(typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans'){
+            var whoZh={couple:'两人',solo:'一个人',family:'家庭',friends:'朋友'};
+            var parts=[window.GoNowI18n.dateRange(start, end), '共 '+n+' 天'];
+            if(who)parts.push(whoZh[who]||who);
+            if(ages.length)parts.push(ages.join(' 和 ')+' 岁');
+            return parts.join(' · ');
+        }
+        var parts=[dateRange(start, end), n+' days'];
         if(who)parts.push(who.replace(/^./,function(c){return c.toUpperCase();}));
         if(ages.length)parts.push('Ages '+ages.join(' & '));
         return parts.join(' · ');
@@ -294,7 +303,7 @@
                 };
                 day.items.forEach(function(it) {
                     if(/self.drive|scooter|utv|atv/i.test(it.title)&&!/not UTV/i.test(it.title)) {
-                        it.title='Guided-tour version — '+it.title.replace(/self.drive|scooter|utv|atv/ig, 'outdoor');
+                        it.title=tx('Guided-tour version')+' — '+it.title.replace(/self.drive|scooter|utv|atv/ig, 'outdoor');
                     }
                 });
             });

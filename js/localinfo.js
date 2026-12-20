@@ -1,6 +1,7 @@
 /* General destination guidance; central points are approximate, not itinerary stops. */
 (function () {
     'use strict';
+    function tx(s){var I=window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s;}
     var rows = {
         oahu: ['Pacific/Honolulu','USD','English (Hawaiian also official)','A/B',120,21.307,-157.858,'Tipping customary: ~15–20% at sit-down restaurants'],
         kyoto: ['Asia/Tokyo','JPY','Japanese','A/B',100,35.012,135.768,'Tipping generally not customary'],
@@ -44,7 +45,7 @@
         node('p','General guidance — check official sources',parent);
         node('p','Timezone: '+info.timezone,parent);
         var clock=node('p','',parent);
-        function time(){clock.textContent='Local time now: '+new Intl.DateTimeFormat(undefined,{timeZone:info.timezone,dateStyle:'medium',timeStyle:'short'}).format(new Date());}time();
+        function time(){clock.textContent=tx('Local time now:')+' '+new Intl.DateTimeFormat(undefined,{timeZone:info.timezone,dateStyle:'medium',timeStyle:'short'}).format(new Date());}time();
         node('p',(info.currency==='USD'?'Uses US dollars (USD)':'Currency: '+info.currency)+' · Languages: '+info.languages,parent);
         node('p','Plugs: Types '+info.plugs+' · '+info.voltage+' V',parent);
         var emergency={oahu:'911',kyoto:'110 police · 119 ambulance',lisbon:'112',cancun:'911',reykjavik:'112',bali:'112',barcelona:'112',banff:'911',costarica:'911',capetown:'112 from mobile',newyork:'911'};
@@ -66,8 +67,10 @@
                 var result=await request(url.href,function(data){var v=data&&data.daily;return v&&Array.isArray(v.time)&&v.time.length===dates.length&&dates.every(function(s,i){return v.time[i]===s&&['temperature_2m_max','temperature_2m_min',rain].every(function(k){return Array.isArray(v[k])&&Number.isFinite(v[k][i]);});});},force);
                 var daily=result.data.daily;weather.replaceChildren();
                 node('h3',forecast?'Weather forecast':'Last year on these dates (not a forecast)',weather);
-                if(forecast)daily.time.forEach(function(s,i){node('p',s+': high '+daily.temperature_2m_max[i]+' °F / low '+daily.temperature_2m_min[i]+' °F · Rain chance '+daily[rain][i]+'%',weather);});
-                else {var avg=function(k){return (daily[k].reduce(function(a,b){return a+b;},0)/daily.time.length).toFixed(1);};node('p','Average high '+avg('temperature_2m_max')+' °F / low '+avg('temperature_2m_min')+' °F',weather);}
+                var zh=typeof window!=='undefined'&&window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans';
+                var temp=function(n){return zh?window.GoNowI18n.tempF(n):n+' °F';};
+                if(forecast)daily.time.forEach(function(s,i){node('p',zh?(s+'：最高 '+temp(daily.temperature_2m_max[i])+' / 最低 '+temp(daily.temperature_2m_min[i])+' · 降雨概率 '+daily[rain][i]+'%'):(s+': high '+daily.temperature_2m_max[i]+' °F / low '+daily.temperature_2m_min[i]+' °F · Rain chance '+daily[rain][i]+'%'),weather);});
+                else {var avg=function(k){return (daily[k].reduce(function(a,b){return a+b;},0)/daily.time.length).toFixed(1);};node('p',zh?('平均最高 '+window.GoNowI18n.tempF(avg('temperature_2m_max'))+' / 最低 '+window.GoNowI18n.tempF(avg('temperature_2m_min'))):('Average high '+avg('temperature_2m_max')+' °F / low '+avg('temperature_2m_min')+' °F'),weather);}
                 source(weather,'Open-Meteo','https://open-meteo.com/',result,daily.time[0]+' to '+daily.time[daily.time.length-1]);
             } catch (_) {
                 weather.replaceChildren();node('p',"Couldn't load live weather — check open-meteo.com",weather);
@@ -82,7 +85,7 @@
                 var rate=result.data.rates[info.currency];fx.replaceChildren();node('p','1 USD ≈ '+rate+' '+info.currency,fx);
                 var label=node('label','Amount in USD ',fx),input=node('input','',label);input.type='number';input.min='0';input.step='any';input.value='1';input.dataset.testid='fx-amount';
                 var output=node('output','',fx);output.dataset.testid='fx-result';output.setAttribute('aria-live','polite');
-                input.oninput=function(){var amount=Number(input.value);output.textContent=input.value!==''&&Number.isFinite(amount)&&amount>=0?amount+' USD ≈ '+Number((amount*rate).toFixed(2))+' '+info.currency:'Enter a valid USD amount';};input.oninput();
+                input.oninput=function(){var amount=Number(input.value);output.textContent=input.value!==''&&Number.isFinite(amount)&&amount>=0?amount+' '+tx('USD ≈')+' '+Number((amount*rate).toFixed(2))+' '+info.currency:tx('Enter a valid USD amount');};input.oninput();
                 source(fx,'Frankfurter (ECB reference rates)','https://frankfurter.dev/',result,result.data.date);
             } catch (_) {fx.replaceChildren();node('p','Live rate unavailable',fx);}
         }
