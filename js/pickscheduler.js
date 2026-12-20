@@ -62,7 +62,31 @@ function sequenceDays(days){
   if(!ok)snapshot.forEach(s=>{const item=acts.find(i=>i.id===s.id);item.start=s.start;item.time=s.time;});
  }
 }
-// Seven hours asleep, plus time to wind down and get out the door. Locked stops stay put.
+ // Walk flexible stops from the first anchor outward. Locked hotel, flight, and timed items stay put.
+ function routeDays(days){
+  for(const d of days){
+   const flex=d.items.filter(i=>!i.locked&&!i.pinned&&!i.booked&&i.kind==='activity'&&Number.isFinite(+i.lat)&&i.start!=null);
+   if(flex.length<2)continue;
+   const slots=flex.map(i=>i.start).sort((a,b)=>a-b);
+   const anchors=d.items.filter(i=>(i.locked||i.pinned||i.kind==='stay')&&Number.isFinite(+i.lat)&&i.start!=null).sort((a,b)=>a.start-b.start);
+   let from=anchors[0]||flex.slice().sort((a,b)=>a.start-b.start)[0];
+   const left=flex.slice(), ordered=[];
+   while(left.length){
+    left.sort((a,b)=>(km(from,a)??1e9)-(km(from,b)??1e9)||a.start-b.start);
+    const next=left.shift();ordered.push(next);from=next;
+   }
+   const snapshot=flex.map(i=>({id:i.id,start:i.start,time:i.time}));
+   ordered.forEach((item,i)=>{item.start=slots[i];item.time=window.DayBuilder.clock(slots[i]);});
+   const seq=d.items.filter(i=>i.start!=null).slice().sort((a,b)=>a.start-b.start);
+   let ok=ordered.every(item=>hoursOk(item.pick||item,item.start,item.duration||60));
+   for(let i=0;ok&&i<seq.length-1;i++)if(seq[i].start+(seq[i].duration||0)>seq[i+1].start)ok=false;
+   // A route that doubles back across the island is worse than the clock order.
+   const path=list=>{let n=0;for(let i=1;i<list.length;i++)n+=km(list[i-1],list[i])||0;return n;};
+   const before=snapshot.map(s=>flex.find(i=>i.id===s.id)).sort((a,b)=>snapshot.find(s=>s.id===a.id).start-snapshot.find(s=>s.id===b.id).start);
+   if(!ok||path(ordered)>path(before)+1)snapshot.forEach(s=>{const item=flex.find(i=>i.id===s.id);item.start=s.start;item.time=s.time;});
+  }
+ }
+ // Seven hours asleep, plus time to wind down and get out the door. Locked stops stay put.
 function protectSleep(days){
  const MIN=7*60,WIND=45,READY=30,MORNING=7*60;
  for(let i=1;i<days.length;i++){
@@ -113,6 +137,42 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
   if(p.fixed!=null)return [p.fixed];
   if(p.meals){const out=[];for(const meal of ['breakfast','lunch','dinner','snack'].filter(m=>p.meals.includes(m)&&!taken(d).has(m))){const range=mealRanges[meal];for(let t=range[0];t+p.duration<=range[1];t+=15)out.push(t);}return out;}
   const out=[];for(let t=540;t+p.duration<=1080;t+=15)out.push(t);return out;
+ }
+ // Keep opposite sides of the island off the same day when another day is closer.
+ function clusterDays(){
+  const flex=i=>i&&i.pick&&!i.locked&&!i.pinned&&!i.booked&&Number.isFinite(+i.lat)&&(i.kind==='activity'||i.kind==='meal');
+  const span=day=>{const pts=day.items.filter(i=>Number.isFinite(+i.lat));let max=0;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++)max=Math.max(max,km(pts[i],pts[j])||0);return max;};
+  for(let guard=0;guard<6;guard++){
+   let moved=false;
+   for(const d of days){
+    if(span(d)<18)continue;
+    for(const item of d.items.slice()){
+     if(!flex(item))continue;
+     const others=d.items.filter(i=>i!==item&&Number.isFinite(+i.lat));
+     if(!others.length)continue;
+     const here=Math.min(...others.map(i=>km(item,i)??1e9));
+     if(here<16)continue;
+     let best=null,bestDist=here,bestTime=null;
+     for(const other of days){
+      if(other===d)continue;
+      const near=other.items.filter(i=>Number.isFinite(+i.lat));
+      if(!near.length)continue;
+      const dist=Math.min(...near.map(i=>km(item,i)??1e9));
+      if(dist+4>=bestDist)continue;
+      const open=slotsFor(item.pick,other).filter(t=>fits(item.pick,other,t));
+      const preferred=item.kind==='meal'?open.filter(t=>mealAt(t)===mealAt(item.start)):open;
+      const t=(preferred.length?preferred:open)[0];
+      if(t==null)continue;
+      best=other;bestDist=dist;bestTime=t;
+     }
+     if(!best)continue;
+     d.items=d.items.filter(i=>i!==item);
+     item.start=bestTime;item.time=window.DayBuilder.clock(bestTime);
+     best.items.push(item);moved=true;
+    }
+   }
+   if(!moved)break;
+  }
  }
  // Pull a flexible stop onto the day where the nearest activity actually is, when that day can hold it.
  function regroupDays(){
@@ -196,14 +256,16 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
  }
  ordered.forEach(placeOne);
  regroupDays();
+ clusterDays(days);
  sequenceDays(days);
+ routeDays(days);
  for(const d of days){d.items.sort((a,b)=>(a.start??9999)-(b.start??9999));const names=[...new Set(d.items.filter(i=>i.kind==='activity').map(i=>i.area))];d.theme=names.slice(0,2).join(' & ')||[...new Set(d.items.map(i=>i.area))].slice(0,1).join('')||(d.date===end?'Fly home':d.date===start?'Arrive & settle in':'Free day');}
  if(!seed&&days.length)days[days.length-1].items.push({id:'pick-airport',title:catalog.generic?'Leave for the airport':'Uber to HNL',kind:'travel',time:window.DayBuilder.clock(leave),start:leave,duration:a.flightsStep?fw.road:35,locked:true,desc:a.flightsStep?'About '+fw.road+' min.':'Leave for the airport.',prep:[],bring:[],sources:[]});
  if(days[0]){days[0].unscheduled=unfit.map(p=>({id:p.id,title:p.name,place:p.area,duration:p.duration,kind:p.meals?'meal':'activity',custom:true,tags:p.tags||[],closed:p.closed,hours:p.hours}));if(!seed&&fw.arrivalStart<1410&&!days[0].items.some(i=>i.start<1140)){const checkin=Math.max(900,fw.arrivalStart);days[0].items.unshift({id:'pick-checkin',title:'Hotel check-in',kind:'stay',time:window.DayBuilder.clock(checkin),start:checkin,desc:'About 30 min. Settle in.',duration:30,prep:[],bring:[],sources:[]});
   // An early landing gets a light, optional afternoon instead of a blank gap before dinner.
-  const stroll=checkin+60,dinner=Math.max(1170,fw.arrivalStart+30),busy=days[0].items.some(i=>i.start!=null&&i.start<dinner&&i.start+(i.duration||0)>stroll&&i.id!=='pick-checkin');
+  const stroll=checkin+60,dinner=Math.max(1170,fw.arrivalStart+30),busy=days[0].items.some(i=>i.start!=null&&i.start<dinner&&i.start+(i.duration||0)>stroll&&i.id!=='pick-checkin'&&!(i.kind==='meal'&&i.start<720));
   if(!busy&&stroll+60<=dinner-30)days[0].items.push({id:'pick-arrival-stroll',title:catalog.generic?'Easy walk near your hotel':'Beach time near your hotel',kind:'activity',time:window.DayBuilder.clock(stroll),start:stroll,desc:'About 60 min. Optional, keep it easy after the flight.',duration:60,area:'',prep:[],bring:[],sources:[]});}}
- if(!seed&&days[0]&&Math.max(1170,fw.arrivalStart+30)+60<=1440&&!days[0].items.some(i=>i.kind==='meal'||i.start>=1110))days[0].items.push({id:'pick-arrival-meal',title:'Evening meal near hotel',kind:'meal',time:window.DayBuilder.clock(Math.max(1170,fw.arrivalStart+30)),desc:'About 60 min. Choose nearby.',duration:60,prep:[],bring:[],sources:[]});
+ if(!seed&&days[0]&&Math.max(1170,fw.arrivalStart+30)+60<=1440&&!days[0].items.some(i=>(i.kind==='meal'&&i.start>=1110)||i.start>=1110))days[0].items.push({id:'pick-arrival-meal',title:'Evening meal near hotel',kind:'meal',time:window.DayBuilder.clock(Math.max(1170,fw.arrivalStart+30)),desc:'About 60 min. Choose nearby.',duration:60,prep:[],bring:[],sources:[]});
  protectSleep(days);
  if(a.flightsStep&&!seed){const note=window.GoNowFlights.durationLine(a);days[0].items.unshift({id:'arrival-flight',title:window.GoNowFlights.label(a,'arrival'),kind:'flight',time:window.DayBuilder.clock(fw.landing),duration:0,locked:true,flightDirection:'arrival',desc:note,prep:[],bring:[],sources:[]});days.at(-1).items.push({id:'return-flight',title:window.GoNowFlights.label(a,'return'),kind:'flight',time:window.DayBuilder.clock(fw.departure),duration:0,locked:true,flightDirection:'return',desc:note,prep:[],bring:[],sources:[]});}
  return {days,unfit:unfit.map(p=>({...p,reason:reason(p,{...a,start,end})})),bookingIssues,flightTime:flight===null?'':window.DayBuilder.clock(flight),leaveTime:leave,pace:pace(a),aiPlaced};

@@ -27,7 +27,8 @@ console.log('PASS budget ranks a $1,500 trip for four below fine dining');
 
 const c = ctx.GONOW_PICKS.oahu;
 const listed = ctx.PickCatalog.filter(c.restaurants, '', 'All', students);
-assert(!listed.some(i => i.id === 'lamer' || i.price === '$$$$'));
+assert(listed.some(i => i.id === 'lamer'));
+assert(!ctx.PickCatalog.choose(c.restaurants, students, 8).some(id => (c.restaurants.find(i => i.id === id) || {}).price === '$$$$'));
 assert(ctx.PickCatalog.filter(c.restaurants, 'la mer', 'All', students).some(i => i.id === 'lamer'));
 const auto = ctx.PickScheduler.schedule({...students, level: 'active', picks: {activities: ['lanikai', 'hanauma', 'makapuu', 'koko-crater'], restaurants: ['kalapawai']}}, c);
 assert(!auto.days.some(d => d.items.some(i => /la mer|senia/i.test(i.title))));
@@ -71,7 +72,7 @@ assert.equal(flights.partner, 'skyscanner');
 const kyotoFlights = ctx.gonowItemBooking({title: 'Flight'}, {kind: 'flight', values: {...values, destination: 'Kyoto', toIata: 'KIX'}});
 assert(kyotoFlights.href.includes('/LAX/KIX/'));
 const hike = ctx.gonowItemBooking({title: 'Guided nature hike'}, {kind: 'book', destination: 'Lisbon', values: {...values, destination: 'Lisbon', toIata: 'LIS', query: 'Lisbon'}});
-assert(hike.partner === 'getyourguide' && decodeURIComponent(hike.href).includes('Lisbon'));
+assert(hike.href.startsWith('https://') && decodeURIComponent(hike.href).includes('Lisbon'));
 const uber = ctx.gonowItemBooking({title: 'Uber Reserve to Diamond Head'}, {kind: 'book', destination: 'Oahu, Hawaii', values});
 assert(uber.href.startsWith('https://www.uber.com/'));
 console.log('PASS each Book target matches that stop');

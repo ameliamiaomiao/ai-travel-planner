@@ -337,13 +337,27 @@
         return Number(a.budget)/partySize(a)/tripDays(a);
     }
     // Rough ceiling for one meal or ticket. Unknown budgets are not filtered.
-    function maxRank(a) {
-        var ppd=perPersonPerDay(a);
-        if(ppd==null)return 4;
-        if(ppd<45)return 1;
-        if(ppd<100)return 2;
-        if(ppd<200)return 3;
+    function rankFor(amount) {
+        if(amount==null)return 4;
+        if(amount<25)return 1;
+        if(amount<60)return 2;
+        if(amount<120)return 3;
         return 4;
+    }
+    // Dining and tickets are only part of the daily budget. The rest covers the hotel, flights, and getting around.
+    function diningDailyCap(a) {
+        var ppd=perPersonPerDay(a);
+        return ppd==null?null:ppd*0.45;
+    }
+    function activityDailyCap(a) {
+        var ppd=perPersonPerDay(a);
+        return ppd==null?null:ppd*0.4;
+    }
+    function maxRank(a, item) {
+        var meal=item&&(item.meals||item.kind==='meal');
+        var cap=meal?diningDailyCap(a):activityDailyCap(a);
+        if(cap==null)return 4;
+        return rankFor(cap);
     }
     function wishText(a){return ((a&&a.mustdos)||'')+' '+((a&&a.foodLoves)||[]).join(' ');}
     function wantsFineDining(a){return /\bfine dining\b|\btasting menu\b|\bomakase\b|\bla mer\b/i.test(wishText(a));}
@@ -358,9 +372,9 @@
         if(wantsFineDining(a)&&priceRank(item&&item.price)>=4&&(item.meals||item.kind==='meal'))return true;
         var rank=priceRank(item&&item.price);
         if(!rank)return true;
-        return rank<=maxRank(a);
+        return rank<=maxRank(a, item);
     }
-    window.GoNowBudget={partySize:partySize, priceRank:priceRank, perPersonPerDay:perPersonPerDay, maxRank:maxRank, wantsFineDining:wantsFineDining, explicit:explicitChoice, fits:fitsPrice};
+    window.GoNowBudget={partySize:partySize, priceRank:priceRank, perPersonPerDay:perPersonPerDay, diningDailyCap:diningDailyCap, activityDailyCap:activityDailyCap, maxRank:maxRank, wantsFineDining:wantsFineDining, explicit:explicitChoice, fits:fitsPrice};
     window.Engine= {
         estimateCost:cost, dateRange:dateRange, matchDestination:matchDestination, recommend:recommend, buildTemplatePlan:buildTemplatePlan, applyAgeRules:applyAgeRules, tripDays:tripDays, originRegion:origin, planMeta:planMeta, knownWho:knownWho, knownAges:knownAges, partyCount:partyCount
     };

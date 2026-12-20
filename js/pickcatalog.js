@@ -1526,7 +1526,7 @@ function score(i,a){
  if((a.level==='gentle'&&(/easy/.test(String(i.effort||'').toLowerCase())||/museum|park|garden|cafe/.test(hay(i))))||(a.level==='athlete'&&(/active/.test(String(i.effort||'').toLowerCase())||/park|viewpoint|fitness|trail|hike/.test(hay(i))))||(a.level==='active'&&/moderate|easy/.test(String(i.effort||'').toLowerCase())))n+=5;
  if(a.level==='gentle'&&/steep|summit|hike/.test(hay(i)))n-=8;
  const budget=window.GoNowBudget,price=priceOf(i);
- if(budget&&price){const rank=budget.priceRank(price),max=budget.maxRank(a);if(rank&&rank<=max)n+=4-rank;else if(rank>max)n-=30*(rank-max);}
+ if(budget&&price){const rank=budget.priceRank(price),max=budget.maxRank(a,i);if(rank&&rank<=max)n+=4-rank;else if(rank>max)n-=30*(rank-max);}
  return n;
 }
 function why(i,a){
@@ -1536,7 +1536,7 @@ function why(i,a){
  const love=loveFit(i,a);if(love)bits.push(love.toLowerCase());
  const fit=activityFit(i,a);if(fit)bits.push(fit.toLowerCase());
  const budget=window.GoNowBudget,price=priceOf(i);
- if(budget&&price){const rank=budget.priceRank(price),max=budget.maxRank(a);if(rank>max)bits.push('usually pricier than this budget');else if(rank&&(a.budget||a.budgetChoice))bits.push('within this budget');}
+ if(budget&&price){const rank=budget.priceRank(price),max=budget.maxRank(a,i);if(rank>max)bits.push('usually pricier than this budget');else if(rank&&(a.budget||a.budgetChoice))bits.push('within this budget');}
  if(a.level==='gentle'&&/museum|park|garden/.test(hay(i)))bits.push('an easy pace');
  if(!bits.length)return '';
  return bits[0].replace(/^./,c=>c.toUpperCase())+(bits.length>1?' · '+bits.slice(1).join(' · '):'');
@@ -1546,7 +1546,8 @@ function choose(items,a,limit){
  const open=(items||[]).filter(i=>eligible(i,a)&&!dietBlock(i,a));
  const budget=window.GoNowBudget;
  const affordable=open.filter(i=>{const price=priceOf(i);return !budget||!price||budget.fits(Object.assign({},i,{price:price}),a);});
- const pool=(affordable.length?affordable:open).slice().sort((x,y)=>score(y,a)-score(x,a));
+ // Auto picks stay inside the budget. A manual choice can still be added from the full list.
+ const pool=affordable.slice().sort((x,y)=>score(y,a)-score(x,a));
  const picked=[],seen={};
  for(const item of pool){
   if(picked.length>=limit)break;
@@ -1559,6 +1560,6 @@ function choose(items,a,limit){
  return picked;
 }
 function searchText(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[ʻʼ’']/g,'').toLowerCase();}
-function filter(items,query,chip,a){a=a||{};const budget=window.GoNowBudget,q=searchText(query);return items.filter(i=>{const price=priceOf(i);return eligible(i,a)&&(q||!dietBlock(i,a))&&(!chip||chip==='All'||i.category===chip||(i.meals||[]).includes(chip.toLowerCase().replace('snacks','snack')))&&[i.name,i.cuisine,i.area,i.category,...(i.tags||[])].some(value=>searchText(value).includes(q))&&(q||!budget||!price||budget.fits(Object.assign({},i,{price:price}),a));}).sort((x,y)=>score(y,a)-score(x,a));}
+function filter(items,query,chip,a){a=a||{};const budget=window.GoNowBudget,q=searchText(query);return items.filter(i=>{const price=priceOf(i);return eligible(i,a)&&(q||!dietBlock(i,a))&&(!chip||chip==='All'||i.category===chip||(i.meals||[]).includes(chip.toLowerCase().replace('snacks','snack')))&&[i.name,i.cuisine,i.area,i.category,...(i.tags||[])].some(value=>searchText(value).includes(q));}).sort((x,y)=>score(y,a)-score(x,a));}
 window.GONOW_PICKS={oahu:catalog};window.PickCatalog={eligible,must,filter,why,choose,score,duration:minutes=>minutes<60?minutes+' min':Number((minutes/60).toFixed(2))+' h',count:(count,total,capacity)=>'Picked '+count+(count?' · about '+Math.max(1,Math.ceil(total/capacity))+' '+(Math.ceil(total/capacity)<=1?'day':'days'):'')};
 })();

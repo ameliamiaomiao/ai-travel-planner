@@ -68,6 +68,13 @@ GoNowI18n.add('zh-Hans', {
     'pack.allDone': ' — 都打包好了。旅途愉快。',
     'time.needStart': '请选择开始时间。',
     'time.endAfterStart': '结束时间必须晚于开始时间。',
-    'time.invalid': '请填写有效时间。结束时间必须晚于开始时间。'
+    'time.invalid': '请填写有效时间。结束时间必须晚于开始时间。',
+    'book.flights': '订机票',
+    'book.hotel': '找酒店',
+    'book.book': '预订',
+    'book.reserve': '预约',
+    'book.editHotel': '修改酒店',
+    'book.addHotel': '添加酒店',
+    'budget.hint': '这项超出了每天的预算，你仍可以保留。'
   }
 });

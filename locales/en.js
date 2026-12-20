@@ -68,6 +68,13 @@ GoNowI18n.add('en', {
     'pack.allDone': ' — All packed. Have a great trip.',
     'time.needStart': 'Pick a start time.',
     'time.endAfterStart': 'End must be after start',
-    'time.invalid': 'Enter valid times. End must be after start.'
+    'time.invalid': 'Enter valid times. End must be after start.',
+    'book.flights': 'Book flights',
+    'book.hotel': 'Find a hotel',
+    'book.book': 'Book',
+    'book.reserve': 'Reserve',
+    'book.editHotel': 'Edit your hotel',
+    'book.addHotel': 'Add your hotel',
+    'budget.hint': 'This pick is above the daily budget. You can keep it.'
   }
 });

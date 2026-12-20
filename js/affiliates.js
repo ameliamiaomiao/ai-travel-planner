@@ -20,7 +20,10 @@ window.GONOW_AFFILIATES = {
 window.gonowPartnerURL = function(key, values) {
     var config=window.GONOW_AFFILIATES, partner=config.partners[key];
     var template=partner.searchUrl;
-    if(key==='skyscanner' && (!/^[A-Z]{3}$/.test(values.fromIata||'') || !/^[A-Z]{3}$/.test(values.toIata||'') || !values.yymmdd_start || !values.yymmdd_end))template='https://www.skyscanner.com/';
+    if(key==='skyscanner' && (!/^[A-Z]{3}$/.test(values.fromIata||'') || !/^[A-Z]{3}$/.test(values.toIata||'') || !values.yymmdd_start || !values.yymmdd_end)){
+        var q=encodeURIComponent([values.fromIata||'', values.toIata||values.destination||'flights'].filter(Boolean).join(' '));
+        return 'https://www.google.com/travel/flights?q='+q;
+    }
     var url=new URL(template.replace(/\{(\w+)\}/g,function(_,name){return encodeURIComponent(values[name] == null ? '' : values[name]);}));
     if(config.enabled && partner.affiliateId.trim() && partner.affiliateParam){
         url.searchParams.set(partner.affiliateParam,partner.affiliateId.trim());
@@ -67,5 +70,7 @@ window.gonowItemBooking = function(item, ctx) {
         return direct('https://www.google.com/search?q=' + encodeURIComponent(named() + ' reservation'), 'Reserve', 'item-reserve');
     }
     if (official) return direct(official, 'Book', 'item-book');
+    var fallback = 'https://www.google.com/search?q=' + encodeURIComponent(named());
+    if (kind === 'book' || kind === 'reserve') return direct(fallback, kind === 'reserve' ? 'Reserve' : 'Book', kind === 'reserve' ? 'item-reserve' : 'item-book');
     return partner('getyourguide', {query: named()}, 'Book', 'item-book');
 };
