@@ -154,6 +154,10 @@ function startServer() {
     await evalJs(`document.querySelectorAll('[data-age]').forEach(el=>{el.value='30'; el.dispatchEvent(new Event('input',{bubbles:true}));});`);
     await click('[data-testid=q-continue]');
     await waitFor(`!!document.querySelector('input[name=styles]')`, 'style');
+    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
+      const care = await evalJs(`(()=>{const c=document.querySelector('[data-testid=care-card]'); return c?{open:c.open, title:c.querySelector('strong').textContent}:null;})()`);
+      if (!care || care.open || care.title !== '需要额外照顾吗？（可选）') throw new Error('style care card: ' + JSON.stringify(care));
+    }
     await grab(width, 'q-style');
     await evalJs(`document.querySelector('input[name=styles][value=scenic]').click()`);
     await click('[data-testid=q-continue]');
@@ -165,6 +169,7 @@ function startServer() {
       await grab(width, 'q-food');
       await click('[data-testid=q-continue]');
       await waitFor(`!!document.querySelector('[data-testid=pace-summary]')`, 'pace');
+      if (await evalJs(`document.documentElement.lang`) === 'zh-Hans' && await evalJs(`!!document.querySelector('[data-testid=care-card]')`)) throw new Error('care card should not be on the pace step');
       await grab(width, 'q-pace');
       await click('[data-testid=q-continue]');
       await waitFor(`!!document.querySelector('[data-testid=mustdos]')`, 'musts');

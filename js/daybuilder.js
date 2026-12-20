@@ -645,6 +645,7 @@ function mount(root, ctx = {}) {
     if(window.GoNowFlights&&flightAnswers&&(flightAnswers.flightsStep||flightAnswers.arrivalTime||flightAnswers.returnTime)){
         const w=window.GoNowFlights.windowFor(flightAnswers),ends=[sourcePlan().days[0],sourcePlan().days.at(-1)];
         ends.forEach((d,index)=>{
+            if(!window.GoNowFlights.added(flightAnswers,index?'return':'arrival'))return;
             const direction=index?'return':'arrival',at=index?w.departure:w.landing;
             let anchor=d.items.find(i=>i.flightDirection===direction||i.kind==='flight'||(!index&&/land at|arrival flight/i.test(i.title)));
             if(!anchor){anchor={id:direction+'-flight',prep:[],bring:[],sources:[]};d.items.push(anchor);}
@@ -799,6 +800,16 @@ function mount(root, ctx = {}) {
                 if(direction){const copy={...i,title:window.GoNowFlights.label(a,direction),flight:false,flightDirection:direction,kind:'flight',duration:0,preferred:direction==='arrival'?w.landing:w.departure,locked:true};delete copy.textTime;delete copy.detail;return copy;}
                 if(on===last&&i.kind==='travel'&&/airport|HNL/i.test(i.title))return {...i,preferred:w.leave,duration:w.road,manualTime:true};
                 return i;
+            });
+        }
+        const flightAnswers=ctx.flightAnswers||{};
+        if(window.GoNowFlights&&flightAnswers.flightsStep){
+            const first=sourcePlan().days[0]?.date,last=sourcePlan().days.at(-1)?.date;
+            intent=intent.filter(i=>{
+                if(!(i.kind==='flight'||i.flightDirection||i.flight))return true;
+                const direction=i.flightDirection||(on===first?'arrival':'return');
+                if(on!==first&&on!==last)return true;
+                return window.GoNowFlights.added(flightAnswers,direction==='arrival'?'arrival':'return');
             });
         }
         const result=reflow({...stored,items:stored.chronological?intent.map(i=>({...i,manualTime:true})):intent}, {...ctx,flightTime});
@@ -1346,6 +1357,16 @@ function mount(root, ctx = {}) {
         flush();
         return html.join('');
     }
+    function flightHint(on) {
+        const plan = sourcePlan();
+        const first = plan.days && plan.days[0] && plan.days[0].date;
+        const answers = ctx.flightAnswers || {};
+        if (ctx.shared || on !== first || !window.GoNowFlights || window.GoNowFlights.added(answers, 'arrival')) return '';
+        const I = window.GoNowI18n;
+        const line = I && I.t ? I.t('flight.none') : 'No flight added — starting in the afternoon';
+        const add = I && I.t ? I.t('flight.add') : 'Add flight';
+        return `<p class="flight-hint" data-testid="flight-hint">${esc(line)} · <button type="button" class="text-link" data-testid="add-flight">${esc(add)}</button></p>`;
+    }
     function dayIndex(on) {
         return sourcePlan().days.findIndex(day => day.date === on);
     }
@@ -1379,7 +1400,7 @@ function mount(root, ctx = {}) {
         const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${tx(ctx.dayHead ? 'Your days' : 'Build your day')}</h2><span class="db-summary" data-testid="db-summary">${tx(summary)}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="${esc(tx('Oahu day'))}">${chips}</div>
-            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
+            ${card(`${flightHint(date)}<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
             <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
             ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
@@ -1556,8 +1577,8 @@ function mount(root, ctx = {}) {
             if (detail) detail.hidden = open;
             return;
         }
-        const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-flight-conflict-edit]');
-        if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
+        const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-testid=add-flight],[data-flight-conflict-edit]');
+        if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.testid==='add-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
         const flightButton=e.target.closest('[data-testid=add-flight-time]');
         if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date===sourcePlan().days[0]?.date?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
         if (suppressClick) { suppressClick = false; if (e.target.closest('[data-db-id]')) return; }

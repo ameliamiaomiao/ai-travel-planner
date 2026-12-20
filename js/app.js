@@ -1090,7 +1090,8 @@
             }).join('')+'</div><label>'+tx('Where are you staying?')+'<input data-testid="stay" value="'+esc(a.stay)+'" '+(a.stayUnsure?'disabled aria-disabled="true"':'aria-disabled="false"')+'></label><button type="button" class="outline stay-pill" data-testid="stay-unsure" aria-pressed="'+!!a.stayUnsure+'">'+tx('Not sure yet')+'</button>';
         }
         if(s==='flights')content+=partnerLink('skyscanner','',false,t('book.flights'),'book-flights');
-        if(s==='pace')content+=sleepQuestion()+(window.GoNowConstraints?GoNowConstraints.cardHTML():'');
+        if(s==='style'&&window.GoNowConstraints)content+=GoNowConstraints.cardHTML();
+        if(s==='pace')content+=sleepQuestion();
         if(a.mode==='local'){if(s==='style')copy[0]='What kind of day do you want?';if(s==='food')copy[1]="Pick any. We’ll suggest places that fit.";}
         var stepLine=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?('第 '+(idx+1)+' 步，共 '+total+' 步'):('Step '+(idx+1)+' of '+total);
         view.innerHTML='<section class="question" data-topic="'+({style:'styles',pace:'sleep'}[s]||s)+'"><p>'+stepLine+'</p><div class="progress" role="progressbar" aria-label="'+stepLine+'" aria-valuenow="'+(idx+1)+'" aria-valuemin="0" aria-valuemax="'+total+'"><span style="width:'+((idx+1)/total*100)+'%"></span></div>'+heading(copy[0], copy[1])+(s==='food'||s==='pace'||s==='flights'?'':'<fieldset><legend'+(s==='ages'?' class="sr-only"':'')+'>'+tx({

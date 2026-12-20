@@ -75,3 +75,8 @@ assert.equal(titles.includes('Mānoa Falls hike'), false);
 assert.equal(plan.pace, 'gentle');
 assert.equal(titles.includes('Midday rest'), true);
 console.log('PASS scheduler enforces gentle pace, steep filter, and midday rest');
+const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+assert.match(app, /if\(s==='style'&&window\.GoNowConstraints\)content\+=GoNowConstraints\.cardHTML\(\)/);
+assert.match(app, /if\(s==='pace'\)content\+=sleepQuestion\(\);/);
+assert.doesNotMatch(app, /sleepQuestion\(\)\+\(window\.GoNowConstraints/);
+console.log('PASS care card sits on the style step, not the pace step');

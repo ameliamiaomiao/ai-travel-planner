@@ -98,6 +98,8 @@ GoNowI18n.add('en', {
     'care.middayRest': 'Keep a midday rest break',
     'care.privacy': 'Saved on this device only — never synced or sent to AI. Re-enter if you switch devices.',
     'care.clear': 'Clear device data',
-    'care.clearConfirm': 'Clear the care choices saved on this device? Existing plans stay as they are.'
+    'care.clearConfirm': 'Clear the care choices saved on this device? Existing plans stay as they are.',
+    'flight.none': 'No flight added — starting in the afternoon',
+    'flight.add': 'Add flight'
   }
 });

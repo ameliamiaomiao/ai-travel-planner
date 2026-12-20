@@ -98,6 +98,8 @@ GoNowI18n.add('zh-Hans', {
     'care.middayRest': '中午留休息',
     'care.privacy': '只保存在这台设备上，不同步、不发给 AI，换设备需重新设置。',
     'care.clear': '清除本机记录',
-    'care.clearConfirm': '清除这台设备上保存的照顾选项？已有行程保持不变。'
+    'care.clearConfirm': '清除这台设备上保存的照顾选项？已有行程保持不变。',
+    'flight.none': '未填航班，暂从下午开始排',
+    'flight.add': '添加航班'
   }
 });
