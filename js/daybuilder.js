@@ -1403,7 +1403,6 @@ function mount(root, ctx = {}) {
             ${card(`${flightHint(date)}<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
             <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
-            ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
         if (!reducedMotion()) {
             root.querySelectorAll('.db-conflict').forEach(element => {
@@ -1413,13 +1412,6 @@ function mount(root, ctx = {}) {
         }
         root.querySelectorAll('[aria-describedby]').forEach(row => row.matches('[data-db-id]') && row.querySelector('[data-db-action=handle]')?.setAttribute('aria-describedby', row.getAttribute('aria-describedby')));
         if (ctx.afterRender) ctx.afterRender(content, date);
-        const pending=d.unscheduled;
-        if(pending.length && !ctx.shared && typeof content.querySelector === 'function') {
-            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>'+tx('Needs a time')+'</h3></section>');
-            // Only untimed items get scheduling controls; the day has no ideas chest.
-            const tray=document.createElement('div');tray.className='db-tray';tray.dataset.testid='db-tray';tray.innerHTML=pending.map(i=>pair(i,true)).join('');
-            content.querySelector('[data-testid=needs-time]').append(tray);
-        }
         if (focus) {
             const row = Array.from(root.querySelectorAll('[data-db-id]')).find(e => e.dataset.dbId === focus.id && e.dataset.dbZone === focus.zone);
             const target=row?.querySelector(`[data-db-action="${focus.action || 'handle'}"]`);

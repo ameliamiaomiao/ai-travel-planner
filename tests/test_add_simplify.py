@@ -63,8 +63,7 @@ async def checks(browser):
             await expect(remove_action).to_have_attribute('aria-label', 'Remove from day ' + title)
             await remove_action.click()
             await expect(removable).to_have_count(0)
-            pending = day.get_by_test_id('needs-time').locator('[data-db-zone=tray][data-db-id="2026-11-26-4"]')
-            await expect(pending).to_be_visible()
+            await expect(day.get_by_test_id('needs-time')).to_have_count(0)
             await pg.get_by_test_id('day-reset').click()
             await expect(day.locator('.day-reset-prompt > span')).to_have_text('Reset this day? Locked and booked items stay.')
             await pg.get_by_test_id('day-reset-cancel').click()
@@ -73,7 +72,7 @@ async def checks(browser):
             await pg.get_by_test_id('day-reset-confirm').click()
             # Reset restores the day row and removes its untimed tray copy.
             await expect(removable).to_have_count(1)
-            await expect(pending).to_have_count(0)
+            await expect(day.get_by_test_id('needs-time')).to_have_count(0)
             # Reset preserves title content regardless of layout whitespace.
             assert ''.join((await removable.get_by_test_id('db-activity').locator('strong').first.text_content()).split()) == ''.join(title.split())
             assert ''.join((await photos.get_by_test_id('db-time').text_content()).split()) == before

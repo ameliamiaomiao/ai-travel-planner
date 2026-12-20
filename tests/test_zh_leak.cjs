@@ -144,6 +144,10 @@ function startServer() {
     await sleep(200);
     await click('[data-testid=q-continue]');
     await waitFor(`!!document.querySelector('input[name=who]')`, 'who');
+    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
+      const care = await evalJs(`(()=>{const c=document.querySelector('[data-testid=care-card]'); return c?{open:c.open, title:c.querySelector('strong').textContent}:null;})()`);
+      if (!care || care.open || care.title !== '需要额外照顾吗？（可选）') throw new Error('who care card: ' + JSON.stringify(care));
+    }
     await grab(width, 'q-who');
     await evalJs(`document.querySelector('input[name=who][value=couple]').click()`);
     await sleep(250);
@@ -154,10 +158,7 @@ function startServer() {
     await evalJs(`document.querySelectorAll('[data-age]').forEach(el=>{el.value='30'; el.dispatchEvent(new Event('input',{bubbles:true}));});`);
     await click('[data-testid=q-continue]');
     await waitFor(`!!document.querySelector('input[name=styles]')`, 'style');
-    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
-      const care = await evalJs(`(()=>{const c=document.querySelector('[data-testid=care-card]'); return c?{open:c.open, title:c.querySelector('strong').textContent}:null;})()`);
-      if (!care || care.open || care.title !== '需要额外照顾吗？（可选）') throw new Error('style care card: ' + JSON.stringify(care));
-    }
+    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans' && await evalJs(`!!document.querySelector('[data-testid=care-card]')`)) throw new Error('care card should not be on the style step');
     await grab(width, 'q-style');
     await evalJs(`document.querySelector('input[name=styles][value=scenic]').click()`);
     await click('[data-testid=q-continue]');
@@ -356,9 +357,10 @@ function startServer() {
         await grab(width, 'activities');
         await evalJs(`(()=>{var b=document.querySelector('[data-testid=db-remove]'); if(b) b.click();})()`);
         await sleep(200);
+        if (await evalJs(`!!document.querySelector('[data-testid=needs-time]')`)) throw new Error('unscheduled box should not render');
         await click('[data-testid=tray-toggle]');
         await sleep(200);
-        const scheduled = await evalJs(`(()=>{var b=document.querySelector('[data-testid=schedule-item]'); if(!b) return false; b.click(); return true;})()`);
+        const scheduled = await evalJs(`(()=>{window.DayBuilder.addToDay(window.DayBuilder.selectedDate(),{title:'扫描停留',schedule:true}); return !!document.querySelector('[data-testid=schedule-dialog]');})()`);
         if (!scheduled) throw new Error('schedule editor did not open');
         if (scheduled) {
           await waitFor(`!!document.querySelector('[data-testid=schedule-dialog]')`, 'schedule dialog');

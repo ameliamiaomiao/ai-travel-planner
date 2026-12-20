@@ -100,7 +100,7 @@ async def checks(browser):
                 # Replace moves an unlocked stop to the visible Needs a time section.
                 await edit_three(pg)
                 await pg.get_by_test_id('conflict-replace').filter(has_text='Shower').click()
-                await expect(pg.get_by_test_id('needs-time')).to_contain_text('Shower')
+                await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
                 # An unlocked cascade succeeds and keeps chronological order.
                 await pg.evaluate("""key=>{let s=JSON.parse(localStorage.getItem(key));s.days['2026-11-27'].items.forEach(i=>i.locked=false);localStorage.setItem(key,JSON.stringify(s));}""",KEY)
                 await pg.reload()
@@ -122,16 +122,8 @@ async def checks(browser):
                 await wait_plan(pg)
                 await pg.evaluate("__gonow.go('"+view+"')")
                 await move(pg,True)
-                pending=pg.get_by_test_id('needs-time').locator('[data-db-id="'+ID+'"]')
-                await expect(pending).to_be_visible()
-                await expect(pending).to_contain_text('Needs a time')
-                await pending.get_by_role('button',name='Pick a time',exact=True).click()
-                await pg.get_by_test_id('schedule-dialog').locator('[name=start]').fill('15:00')
-                await pg.get_by_test_id('schedule-dialog').get_by_role('button',name='Schedule',exact=True).click()
-                await expect(pg.get_by_test_id('move-conflict')).to_contain_text('Black Friday shopping')
-                await pg.get_by_test_id('conflict-keep').click()
-                await expect(await row(pg)).to_be_visible()
-                assert '6:00 AM' not in next(i for i in (await schedule(pg))[2]['items'] if i['id']==ID)['title']
+                await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
+                await expect(pg.locator('[data-db-zone=day][data-db-id="'+ID+'"]')).to_have_count(0)
                 assert not await pg.evaluate('document.documentElement.scrollWidth>innerWidth')
                 print('PASS move/time conflicts, ordering, locks, title, travel, rings, visible pending',width,view)
             finally:

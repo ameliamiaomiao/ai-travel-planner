@@ -45,7 +45,7 @@ GoNowI18n.add('en', {
     'common.save': 'Save',
     'common.add': 'Add',
     'common.keep': 'Keep',
-    'weather.lastYear': 'Last year {hi} / {lo}',
+    'weather.lastYear': 'Typical for this date {hi} / {lo}',
     'weather.forecast': '{hi} / {lo}',
     'weather.rain': '{pct}% rain',
     'weather.rainy': 'rainy',

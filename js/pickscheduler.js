@@ -108,7 +108,15 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
  for(let t=Date.parse(start+'T12:00:00Z');t<=Date.parse(end+'T12:00:00Z')&&days.length<31;t+=86400000)days.push({date:new Date(t).toISOString().slice(0,10),theme:'',items:[],prep:[],unscheduled:[]});
  // Sample reservations only apply when their date is inside this trip; otherwise they are ordinary places.
  const sample=p=>p.reservation&&(p.reservation.date<start||p.reservation.date>end)?(({reservation,...rest})=>rest)(p):p;
- const picks=a.picks||{},all=[...catalog.activities,...catalog.restaurants].map(sample).map(p=>catalog.generic?{...p,area:p.area||'',duration:p.duration||60,price:p.price||'',intro:p.intro||'',closed:p.closed||[],hours:p.parsedHours||p.hours||{}}:p);
+ const picks=a.picks||{},gentle=!!(window.GoNowConstraints&&window.GoNowConstraints.read().gentle);
+ const parkLike=p=>window.GoNowPlaceSource&&GoNowPlaceSource.themePark?GoNowPlaceSource.themePark(p):/amusement[_ ]park|theme[_ ]park|disneyland|disney california|disneysea|universal studios|six flags|legoland|seaworld|knott'?s berry|europa-park|chimelong|迪士尼|环球影城|长隆/i.test([p&&p.name,p&&p.title,p&&p.category,p&&p.type].join(' '));
+ const visit=p=>window.GoNowPlaceSource&&GoNowPlaceSource.visitMinutes?GoNowPlaceSource.visitMinutes(p,gentle):(parkLike(p)?(gentle?330:420):(Number(p.duration)||60));
+ const anchor=catalog.center||null;
+ const local=p=>!anchor||!Number.isFinite(+p.lat)||(km(p,anchor)??0)<=80;
+ let all=[...catalog.activities,...catalog.restaurants].map(sample).map(p=>catalog.generic?{...p,area:p.area||'',duration:p.duration||60,price:p.price||'',intro:p.intro||'',closed:p.closed||[],hours:p.parsedHours||p.hours||{}}:p).filter(local).map(p=>({...p,duration:visit(p)}));
+ const pickedIds=new Set([...(picks.activities||[]),...(picks.restaurants||[])]);
+ const parks=all.filter(p=>parkLike(p)&&(pickedIds.has(p.id)||p.reservation||p.locked||p.booked));
+ all=all.filter(p=>!(window.GoNowPlaceSource&&GoNowPlaceSource.parkChild?GoNowPlaceSource.parkChild(p,parks):false));
  const budget=window.GoNowBudget;
  // A sample reservation is not a real booking. Skip pricey ones the traveler did not ask for.
  const autoOk=p=>!budget||budget.fits(p,a);
@@ -127,7 +135,11 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
   if(hrs&&hrs.open!=null&&(t<minute(hrs.open)||t+length>minute(hrs.close)))return false;
   if(window.DayBuilder.closedOn({...p,title:p.name},d.date))return false;
   if(window.DayBuilder.blockedOn({...p,title:p.name,preferred:t,duration:length},d.date,{departureDate:end,flightTime:flight?window.DayBuilder.clock(flight):''}))return false;
-  if(d.items.reduce((s,i)=>s+i.duration,0)+length>capacity(a))return false;
+  const parkDay=d.items.some(i=>parkLike(i.pick||i));
+  if(parkDay&&!p.meals&&!parkLike(p)){const park=d.items.find(i=>parkLike(i.pick||i));if((km(p,park)??99)>12)return false;}
+  if(parkLike(p)&&d.items.some(i=>i.kind==='activity'&&(km(p,i)??99)>12))return false;
+  const used=d.items.reduce((s,i)=>s+i.duration,0);
+  if(used+length>capacity(a)&&!(parkLike(p)&&!d.items.some(i=>i.kind==='activity')))return false;
   return !d.items.some(i=>t<i.start+i.duration+travel(p,i.pick||i)+((i.tags||[]).includes('dive')?30:0)&&t+length+travel(p,i.pick||i)+((p.tags||[]).includes('dive')?30:0)>i.start);
  }
  const add=(p,d,t,hold)=>{d.items.push({id:p.id,title:p.name,kind:p.meals?'meal':'activity',time:window.DayBuilder.clock(t),start:t,duration:p.duration,desc:'About '+p.duration+' min. '+p.intro,category:p.category||'Food',area:p.area,lat:p.lat,lng:p.lng,movementMinutes:/Active|Moderate/.test(p.effort)?p.duration:0,wellness:/Active|Moderate/.test(p.effort)?{type:'movement'}:undefined,costEstimate:p.generic?undefined:p.meals?({'$':15,'$$':30,'$$$':70,'$$$$':150}[p.price]||30):Number(((p.price||'').match(/\d+/)||[0])[0]),place:p.area,photo:p.photo,...(p.source==='google'&&p.photo?{photoBy:{name:String(p.creditName||'Google Maps').slice(0,80),url:/^https:\/\//.test(p.creditUrl||'')?p.creditUrl:''}}:{}),price:p.price,locked:!!(p.reservation||p.locked||p.booked),booked:!!(p.reservation||p.booked),pinned:!!(p.reservation||p.locked||p.booked||p.fixed!=null)||!!hold,bookable:!!p.bookable,needsTicket:!!p.needsTicket,booking:p.booking,tour:p.tour,closed:p.closed,hours:p.ruleHours&&(!p.ruleHours.date||p.ruleHours.date===d.date)?p.ruleHours:p.hours,tags:p.tags||[],prep:p.bookable?[{type:'book',text:'Reserve '+p.name}]:[],bring:[],sources:[],pick:p});};
@@ -138,7 +150,7 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
   if(p.reservation)return [minute(p.reservation.time)];
   if(p.fixed!=null)return [p.fixed];
   if(p.meals){const out=[];for(const meal of ['breakfast','lunch','dinner','snack'].filter(m=>p.meals.includes(m)&&!taken(d).has(m))){const range=mealRanges[meal];for(let t=range[0];t+p.duration<=range[1];t+=15)out.push(t);}return out;}
-  const out=[];for(let t=540;t+p.duration<=1080;t+=15)out.push(t);return out;
+  const out=[],until=parkLike(p)?1320:1080;for(let t=parkLike(p)?480:540;t+p.duration<=until;t+=15)out.push(t);return out;
  }
  // Keep opposite sides of the island off the same day when another day is closer.
  function clusterDays(){
@@ -222,7 +234,7 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
    if(p.meals&&!p.reservation&&d!==candidates[0])continue;
    let slots=[];
    const ranges=mealRanges;
-   if(p.reservation)slots=[minute(p.reservation.time)];else if(p.fixed!=null)slots=[p.fixed];else if(!p.meals)for(let t=540;t+p.duration<=1080;t+=15)slots.push(t);
+   if(p.reservation)slots=[minute(p.reservation.time)];else if(p.fixed!=null)slots=[p.fixed];else if(!p.meals){const until=parkLike(p)?1320:1080;for(let t=parkLike(p)?480:540;t+p.duration<=until;t+=15)slots.push(t);}
    const beside=(t)=>{let best=999;const end=t+(p.duration||60);for(const i of d.items){if(i.start==null)continue;if(i.start<end&&i.start+(i.duration||0)>t)continue;const gap=i.start+(i.duration||0)<=t?t-(i.start+(i.duration||0)):i.start-end;if(gap<=120)best=Math.min(best,travel(p,i.pick||i));}return best;};
    let t, host=d;
    if(p.meals&&!p.reservation&&p.fixed==null){

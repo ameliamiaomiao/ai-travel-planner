@@ -45,7 +45,7 @@ GoNowI18n.add('zh-Hans', {
     'common.save': '保存',
     'common.add': '添加',
     'common.keep': '保留',
-    'weather.lastYear': '去年 {hi} / {lo}',
+    'weather.lastYear': '往年同期参考 {hi} / {lo}',
     'weather.forecast': '{hi} / {lo}',
     'weather.rain': '降雨概率 {pct}%',
     'weather.rainy': '有雨',
