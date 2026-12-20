@@ -1490,7 +1490,7 @@ for(const item of [...catalog.activities,...catalog.restaurants]){
  if(rule.hours&&!rule.hours.date)item.hours=rule.hours;
  item.ruleHours=rule.hours;
 }
-function eligible(item,a){return !item.minAge||!(a.ages||[]).some(age=>String(age).trim()!==''&&Number(age)<item.minAge);}
+function eligible(item,a){if(window.GoNowConstraints&&window.GoNowConstraints.blocks(item,window.GoNowConstraints.neutral(a)))return false;return !item.minAge||!(a.ages||[]).some(age=>String(age).trim()!==''&&Number(age)<item.minAge);}
 function must(item,a){const text=(a.mustdos||'').toLowerCase();return !!text&&(item.musts||[]).some(k=>k.length>3&&text.includes(k));}
 const LOVE={'Seafood':/seafood|sushi|oyster|fish|poke|sashimi/,'Street food / casual':/street|pizza|deli|diner|taco|noodle|ramen|casual|market|bagel/,'Fine dining':/fine dining|tasting|omakase|steak house|steakhouse/,'Healthy cafés & bowls':/cafe|café|salad|bowl|healthy|juice|vegetarian|coffee/,'Local classics':/classic|tavern|deli|diner|regional|historic|local/,'High protein':/steak|sushi|seafood|grill|chicken/,'Low carb':/steak|seafood|grill|salad/};
 function hay(i){return [i.name,i.cuisine,i.category,i.area,(i.tags||[]).join(' ')].join(' ').toLowerCase();}

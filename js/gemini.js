@@ -115,7 +115,7 @@ function planPrompt(input){
   '- Keep stops in the same area on the same day and leave travel time between them.',
   '- note: one short sentence on how you arranged the days. No emoji.',
   outputLine(input&&input.lang),
-  'Trip: '+JSON.stringify({destination:input.destination,dates:input.dates,feel:input.feel,weather:input.weather}),
+  'Trip: '+JSON.stringify({destination:input.destination,dates:input.dates,feel:input.feel,weather:input.weather,preferences:input.preferences||{},constraints:input.constraints||{}}),
   'Picks: '+JSON.stringify(input.picks)].join('\n');
 }
 function readPlan(raw,input){

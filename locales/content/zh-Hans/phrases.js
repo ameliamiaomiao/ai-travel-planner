@@ -1454,5 +1454,7 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Laulau": "芋叶包肉",
   "Hawaiian plate": "夏威夷拼盘",
   "Walk": "步行",
-  "Shuttle": "接驳车"
+  "Shuttle": "接驳车",
+  "Midday rest": "中午休息",
+  "A quiet break in the middle of the day.": "中午安静休息一会儿。"
 });

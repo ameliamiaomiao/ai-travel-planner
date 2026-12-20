@@ -37,7 +37,7 @@ root.GoNowFlights={parse,clock,migrate,route,windowFor,label,fields,durationLine
 'use strict';
 const minute=t=>{if(typeof t==='number')return t;if(/[AP]M/i.test(String(t)))return window.DayBuilder.parseClock(String(t));const m=String(t||'').match(/^(\d+):(\d+)/);return m?+m[1]*60 + +m[2]:null;};
 // Match the legacy Moderate default when the pace question was skipped.
-const pace=a=>['gentle','active','athlete'].includes(a.level)?a.level:({'Easy':'gentle','Moderate':'active','Full-on':'athlete'}[a.pace]||'active');
+const pace=a=>{const care=window.GoNowConstraints&&window.GoNowConstraints.neutral(a);if(care&&window.GoNowConstraints.read().gentle)return 'gentle';return ['gentle','active','athlete'].includes(a.level)?a.level:({'Easy':'gentle','Moderate':'active','Full-on':'athlete'}[a.pace]||'active');};
 const capacity=a=>({gentle:300,active:420,athlete:540}[pace(a)]);
 function departure(a){if(window.GoNowFlights&&(a.flightsStep||a.returnTime||a.arrivalTime)){const w=window.GoNowFlights.windowFor(a);return {flight:w.departure,leave:w.leave};}const sample=!a.generic&&a.start==='2026-11-25'&&a.end==='2026-11-29';const flight=minute(a.flightTime||a.builderFlightTime)??(sample?480:null);return {flight,leave:flight===null?600:Math.max(0,flight-185)};}
 
@@ -111,7 +111,8 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
  const budget=window.GoNowBudget;
  // A sample reservation is not a real booking. Skip pricey ones the traveler did not ask for.
  const autoOk=p=>!budget||budget.fits(p,a);
- const selected=all.filter(i=>{const chosen=(picks.activities||[]).includes(i.id)||(picks.restaurants||[]).includes(i.id);if(chosen)return true;return (i.reservation||i.locked||i.booked)&&autoOk(i);});
+ const care=window.GoNowConstraints&&window.GoNowConstraints.neutral(a);
+ const selected=all.filter(i=>{if(care&&window.GoNowConstraints.blocks(i,care))return false;const chosen=(picks.activities||[]).includes(i.id)||(picks.restaurants||[]).includes(i.id);if(chosen)return true;return (i.reservation||i.locked||i.booked)&&autoOk(i);});
  if(seed)days.forEach(d=>{d.items=JSON.parse(JSON.stringify(seed[d.date]||[]));});
  let aiPlaced=0;const fw=window.GoNowFlights.windowFor(a);const unfit=[],bookingIssues=[];const {flight,leave}=departure({...a,start,end,generic:catalog.generic});
  function fits(p,d,t){
@@ -268,6 +269,7 @@ function scheduleOnce(a,catalog,attempt=0,seed,prefer){
  if(!seed&&days[0]&&Math.max(1170,fw.arrivalStart+30)+60<=1440&&!days[0].items.some(i=>(i.kind==='meal'&&i.start>=1110)||i.start>=1110))days[0].items.push({id:'pick-arrival-meal',title:'Evening meal near hotel',kind:'meal',time:window.DayBuilder.clock(Math.max(1170,fw.arrivalStart+30)),desc:'About 60 min. Choose nearby.',duration:60,prep:[],bring:[],sources:[]});
  protectSleep(days);
  if(a.flightsStep&&!seed){const note=window.GoNowFlights.durationLine(a);days[0].items.unshift({id:'arrival-flight',title:window.GoNowFlights.label(a,'arrival'),kind:'flight',time:window.DayBuilder.clock(fw.landing),duration:0,locked:true,flightDirection:'arrival',desc:note,prep:[],bring:[],sources:[]});days.at(-1).items.push({id:'return-flight',title:window.GoNowFlights.label(a,'return'),kind:'flight',time:window.DayBuilder.clock(fw.departure),duration:0,locked:true,flightDirection:'return',desc:note,prep:[],bring:[],sources:[]});}
+ if(care&&care.middayRest)days.forEach(d=>{if(d.items.some(i=>i.id==='care-midday-rest'))return;if(d.items.some(i=>i.start<780&&i.start+(i.duration||0)>720))return;d.items.push({id:'care-midday-rest',title:'Midday rest',kind:'rest',time:window.DayBuilder.clock(720),start:720,duration:45,desc:'A quiet break in the middle of the day.',prep:[],bring:[],sources:[]});d.items.sort((x,y)=>(x.start||0)-(y.start||0));});
  return {days,unfit:unfit.map(p=>({...p,reason:reason(p,{...a,start,end})})),bookingIssues,flightTime:flight===null?'':window.DayBuilder.clock(flight),leaveTime:leave,pace:pace(a),aiPlaced};
 }
 function schedule(a,catalog,opts){

@@ -86,6 +86,18 @@ GoNowI18n.add('en', {
     'map.airport': 'Airport',
     'map.minutes': '{mode} · {n} min',
     'map.here': 'Stops here',
-    'map.zoomHere': 'Zoom in to these'
+    'map.zoomHere': 'Zoom in to these',
+    'care.title': 'Need extra care? (optional)',
+    'care.subtitle': 'For pregnancy, recovery, or a gentler pace · Saved on this device only',
+    'care.gentle': 'Default to the gentlest pace (Gentle)',
+    'care.avoidSteep': 'Avoid steep climbs & lots of stairs',
+    'care.lessWalking': 'Less walking / avoid long standing',
+    'care.noImpact': 'No high-impact or jumping activities',
+    'care.preferFlat': 'Prefer flat / accessible routes',
+    'care.avoidRaw': 'Avoid raw food or alcohol',
+    'care.middayRest': 'Keep a midday rest break',
+    'care.privacy': 'Saved on this device only — never synced or sent to AI. Re-enter if you switch devices.',
+    'care.clear': 'Clear device data',
+    'care.clearConfirm': 'Clear the care choices saved on this device? Existing plans stay as they are.'
   }
 });

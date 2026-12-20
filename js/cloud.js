@@ -11,7 +11,7 @@ function stable(v){if(Array.isArray(v))return '['+v.map(stable).join(',')+']';if
 // What a group sees: the trip itself (places, days, times, order, locks via the day plan), never anyone's personal
 // answers (pace, diet, fitness, origin, budget, ages), feel check-ins, private notes, flights or confirmation snapshot.
 const SHARED_KEYS=['id','planId','title','destination','start','end','timeZone','plan','builder','tombstones','appliedChanges'];
-const PRIVATE_FIELDS=/^(answers|userNote|privateNote|feel|feels|checkins?|diet|fitness|pace|origin|ages|budget|flightNumber|flightTime|flightNo|returnFlight|arrivalTime|departureTime|confirmation|bookingRef|group|costEstimate|costs|estimate|price)$/i;
+const PRIVATE_FIELDS=/^(answers|userNote|privateNote|feel|feels|checkins?|diet|fitness|pace|origin|ages|budget|flightNumber|flightTime|flightNo|returnFlight|arrivalTime|departureTime|confirmation|bookingRef|group|costEstimate|costs|estimate|price|health|gentle|limits|avoid_steep|less_walking|no_high_impact|prefer_flat|avoid_raw_alcohol|midday_rest)$/i;
 function scrubShared(v){if(Array.isArray(v))return v.filter(x=>!(x&&typeof x==='object'&&(x.kind==='flight'||x.flight))).map(scrubShared);if(v&&typeof v==='object'){const compact=v.d&&typeof v.f==='string';const o={};Object.keys(v).forEach(k=>{if(PRIVATE_FIELDS.test(k)||v[k]===undefined)return;if(compact&&k==='f')return;o[k]=scrubShared(v[k]);});return o;}return v;}
 function shareable(trip){const out={};SHARED_KEYS.forEach(k=>{if(trip&&trip[k]!==undefined&&trip[k]!==null)out[k]=k==='plan'||k==='builder'?scrubShared(trip[k]):JSON.parse(JSON.stringify(trip[k]));});if(out.plan)delete out.plan.answers;return out;}
 const CID=/^[A-Za-z0-9_-]{6,40}$/;

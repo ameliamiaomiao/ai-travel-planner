@@ -86,6 +86,18 @@ GoNowI18n.add('zh-Hans', {
     'map.airport': '机场',
     'map.minutes': '{mode} · {n} 分钟',
     'map.here': '这里的地点',
-    'map.zoomHere': '放大查看这几个'
+    'map.zoomHere': '放大查看这几个',
+    'care.title': '需要额外照顾吗？（可选）',
+    'care.subtitle': '如孕期、恢复期或想轻松一点 · 只保存在这台设备上',
+    'care.gentle': '默认用最温和的安排（Gentle）',
+    'care.avoidSteep': '不爬陡坡和大量台阶',
+    'care.lessWalking': '少走路 / 避免久站',
+    'care.noImpact': '不排高冲击或跳跃类活动',
+    'care.preferFlat': '优先平路 / 无障碍友好路线',
+    'care.avoidRaw': '避开生食或酒精',
+    'care.middayRest': '中午留休息',
+    'care.privacy': '只保存在这台设备上，不同步、不发给 AI，换设备需重新设置。',
+    'care.clear': '清除本机记录',
+    'care.clearConfirm': '清除这台设备上保存的照顾选项？已有行程保持不变。'
   }
 });

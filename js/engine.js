@@ -178,7 +178,7 @@
                 var count=a.pace==='Easy'?2:a.pace==='Full-on'?4:3;
                 var styles=selectedStyles(a);
                 for(var j=0; j<count; j++) {
-                    var style=styles[(i+j)%styles.length], choices=(d.activities[style]||[]).filter(function(title){return !/breakfast|lunch|dinner/i.test(title);});choices=choices.length?choices:styles.map(function(key){return d.activities[key];}).find(function(list){return list&&list.length;})||d.activities.scenic;
+                    var style=styles[(i+j)%styles.length], care=window.GoNowConstraints&&window.GoNowConstraints.neutral(a), choices=(d.activities[style]||[]).filter(function(title){return !/breakfast|lunch|dinner/i.test(title)&&!(care&&window.GoNowConstraints.blocks({name:title,title:title},care));});choices=choices.length?choices:styles.map(function(key){return d.activities[key];}).find(function(list){return list&&list.length;})||d.activities.scenic;
                     arr.push( {
                         time:['10:00 AM', '1:00 PM', '3:30 PM', '5:00 PM'][j], kind:style==='hotel'?'rest':'activity', title:choices[(i+j)%choices.length], desc:'Template suggestion. Choose an operator or location at booking; confirm accessibility and suitability.', bookable:style==='nature', bring:['water', 'sun', 'shoes'].concat(style==='nature'?['swim']:[]), prep:[ {
                             type:'book', text:'Book popular tours 1–2 weeks ahead.', sources:[]
