@@ -1000,6 +1000,8 @@
     function updateContinue() {
         var el=get('q-continue');
         if(el)el.disabled=!validQuestion();
+        var saveTrip=get('q-save-trip');
+        if(saveTrip)saveTrip.disabled=!validQuestion();
     }
     var voiceCleanup;
     function setupVoice(fieldId, prefix, opts){
@@ -1094,10 +1096,11 @@
         if(s==='pace')content+=sleepQuestion();
         if(a.mode==='local'){if(s==='style')copy[0]='What kind of day do you want?';if(s==='food')copy[1]="Pick any. We’ll suggest places that fit.";}
         var stepLine=(window.GoNowI18n&&window.GoNowI18n.lang==='zh-Hans')?('第 '+(idx+1)+' 步，共 '+total+' 步'):('Step '+(idx+1)+' of '+total);
-        view.innerHTML='<section class="question" data-topic="'+({style:'styles',pace:'sleep'}[s]||s)+'"><p>'+stepLine+'</p><div class="progress" role="progressbar" aria-label="'+stepLine+'" aria-valuenow="'+(idx+1)+'" aria-valuemin="0" aria-valuemax="'+total+'"><span style="width:'+((idx+1)/total*100)+'%"></span></div>'+heading(copy[0], copy[1])+(s==='food'||s==='pace'||s==='flights'?'':'<fieldset><legend'+(s==='ages'?' class="sr-only"':'')+'>'+tx({
+        var editTabs=state.editingAnswers?'<nav class="edit-steps" data-testid="edit-steps" aria-label="'+esc(t('edit.steps'))+'">'+questionPages().map(function(step){var labels={dates:'edit.dates',flights:'edit.flights',budget:'edit.budget',who:'edit.who',ages:'edit.ages',style:'edit.style',food:'edit.food',pace:'edit.pace',musts:'edit.musts'};return '<button type="button" data-testid="edit-step-'+step+'" data-edit-step="'+step+'" aria-current="'+(step===s?'step':'false')+'">'+esc(t(labels[step]))+'</button>';}).join('')+'</nav>':'';
+        view.innerHTML='<section class="question" data-topic="'+({style:'styles',pace:'sleep'}[s]||s)+'">'+editTabs+'<p>'+stepLine+'</p><div class="progress" role="progressbar" aria-label="'+stepLine+'" aria-valuenow="'+(idx+1)+'" aria-valuemin="0" aria-valuemax="'+total+'"><span style="width:'+((idx+1)/total*100)+'%"></span></div>'+heading(copy[0], copy[1])+(s==='food'||s==='pace'||s==='flights'?'':'<fieldset><legend'+(s==='ages'?' class="sr-only"':'')+'>'+tx({
             flights:'Your flights', dates:'Travel dates', budget:'Total trip budget', who:'Travel group', ages:'Traveler ages', style:state.answers.mode==='local'?'Day styles':'Trip styles', food:'Food preferences', pace:'Your days', musts:'Your requests'
         }
-        [s])+'</legend>')+content+(s==='food'||s==='pace'||s==='flights'?'':'</fieldset>')+'<div class="qfooter">'+btn('← Back', 'q-back', '')+(s==='dates'||s==='musts'?'':btn('Skip', 'q-skip', ''))+btn(s==='musts'?'Next':(a.mode==='local'&&s==='pace')?'Build my plan':s==='style'&&a.unsure?'See my options':'Continue →', 'q-continue', 'primary', validQuestion()?'':'disabled')+'</div></section>';
+        [s])+'</legend>')+content+(s==='food'||s==='pace'||s==='flights'?'':'</fieldset>')+'<div class="qfooter">'+btn('← Back', 'q-back', '')+(s==='dates'||s==='musts'?'':btn('Skip', 'q-skip', ''))+(state.editingAnswers?btn(t('edit.save'), 'q-save-trip', 'outline', validQuestion()?'':'disabled'):'')+btn(s==='musts'?'Next':(a.mode==='local'&&s==='pace')?'Build my plan':s==='style'&&a.unsure?'See my options':'Continue →', 'q-continue', 'primary', validQuestion()?'':'disabled')+'</div></section>';
 
         on('pace-summary-edit',function(){state.paceEditing=!state.paceEditing;question();});
         if(window.GoNowConstraints)GoNowConstraints.bind(view);
@@ -1241,6 +1244,15 @@
             nextQuestion(true);
         });
         on('q-continue', function(){nextQuestion(false);});
+        view.querySelectorAll('[data-edit-step]').forEach(function(tab){tab.onclick=function(){save();go(tab.getAttribute('data-edit-step'));};});
+        on('q-save-trip', function(){
+            if(!validQuestion())return;
+            state.answers.completed=Array.from(new Set((state.answers.completed||[]).concat(state.screen)));
+            state.editingAnswers=false;
+            save();
+            if(state.answers.picks&&state.answers.picks.initialized&&pickCatalog())checkoutPicks();
+            else generate(false,true);
+        });
     }
     function nextQuestion(skipped) {
         if(!skipped&&validQuestion()&&(state.screen!=='food'||state.answers.foodLoves.length||state.answers.dietNeeds.length||state.answers.allergens.length)&&(state.screen!=='musts'||state.answers.mustdos.trim()||state.answers.stay.trim()))earn('Question: '+state.screen);
@@ -1422,7 +1434,7 @@
         var trips=readTrips(),trip=trips.find(function(t){return t.id===state.tripId;});
         if(trip&&!state.shared){trip.confirmed=false;trip.snapshot=null;writeTrips(trips);}
         result.days.forEach(function(d){var template=p.days.find(function(t){return t.date===d.date;});if(template&&template.car)d.car=template.car;});
-        p.destinationId=Engine.matchDestination(state.answers.destination).id;if(pickCatalog().generic)p.destinationId=GoNowPlaceSource.slug(state.answers.destination);
+        p.destination=state.answers.destination;p.destinationId=Engine.matchDestination(state.answers.destination).id;if(pickCatalog().generic)p.destinationId=GoNowPlaceSource.slug(state.answers.destination);
         var pickBase=p.destinationId+'-picks-'+p.start,ownId=trip&&trip.planId&&String(trip.planId).indexOf(pickBase)===0?trip.planId:'';
         var pickTaken=readTrips().some(function(t){return t.id!==state.tripId&&(t.planId===pickBase||(t.plan&&t.plan.id===pickBase));});
         p.id=ownId||(pickTaken?pickBase+'-'+Date.now().toString(36):pickBase);p.days=result.days;p.unfit=result.unfit;p.bookingIssues=result.bookingIssues;p.curatedMismatch=false;p.banner='';
@@ -2254,10 +2266,6 @@
             view.querySelectorAll('[data-booking-fix]').forEach(function(b){b.onclick=function(){go('dates');};});
         }
 
-        if(p.unfit&&p.unfit.length){
-            view.querySelector('.shell').insertAdjacentHTML('afterbegin','<details class="banner unfit-notice" data-testid="unfit-notice"><summary>'+tx('Too many picks ·')+' '+p.unfit.length+' '+tx("didn't fit")+'</summary>'+p.unfit.map(function(i){var reason=PickScheduler.reason(i,state.answers),canSwap=!i.reservation&&PickScheduler.swap(JSON.parse(JSON.stringify(state.answers)),i.id,pickCatalog());return '<div class="unfit-row"><span>'+esc(i.name)+'<small class="muted">'+esc(reason)+'</small></span><div class="unfit-actions"><button class="outline" data-unfit-remove="'+i.id+'">Remove</button>'+(canSwap?'<button class="outline" data-unfit-swap="'+i.id+'">'+tx('Swap')+'</button>':'')+'</div></div>';}).join('')+'</details>');
-            view.querySelectorAll('[data-unfit-remove],[data-unfit-swap]').forEach(function(b){b.onclick=function(){if(b.dataset.unfitRemove)PickScheduler.remove(state.answers,b.dataset.unfitRemove);else if(!PickScheduler.swap(state.answers,b.dataset.unfitSwap,pickCatalog())){toast(tx('No fitting swap'));return;}save();checkoutPicks();};});
-        }
         bindPlanPrep();
         bindHotel();
         bindPace(view);
@@ -2292,6 +2300,7 @@
             view.querySelectorAll('section.day').forEach(function(sec){ io.observe(sec); });
         }
         on('change-answers', function() {
+            state.editingAnswers=true;
             go('dates');
         });
         on('reset-edits', function() {
@@ -3218,8 +3227,8 @@
             var center=destinationCenter();
             if(!groups.some(function(g){return g.point;})&&center){
                 groups=[{point:center,number:1,rows:[{title:center.name||'Your destination',time:''}]}].concat(groups);
-                paintMap(clusterStops(groups).filter(function(g){return g.point;}), missing?'Showing the area. A few stops don’t have a precise pin yet.':'');
-            } else paintMap(clusterStops(groups), missing?'A few stops don’t have a precise pin yet.':'');
+                paintMap(clusterStops(groups).filter(function(g){return g.point;}), missing?tx('Showing the area. A few stops don’t have a precise pin yet.'):'');
+            } else paintMap(clusterStops(groups), missing?tx('A few stops don’t have a precise pin yet.'):'');
             cityCatalogRows().then(function(rows){
                 if(token!==mapDrawToken)return;
                 catalog=rows||[];
@@ -3247,7 +3256,7 @@
                     var placed=next.filter(function(g){return g.point;});
                     var left=next.length-placed.length;
                     if(!placed.length&&center){placed=[{point:center,number:1,rows:[{title:center.name||'Your destination',time:''}]}];left=next.length;}
-                    paintMap(clusterStops(placed), left?'A few stops don’t have a precise pin yet.':'');
+                    paintMap(clusterStops(placed), left?tx('A few stops don’t have a precise pin yet.'):'');
                 });
             }).catch(function(){});
         }

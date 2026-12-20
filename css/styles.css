@@ -239,6 +239,10 @@ flex-wrap: wrap}
 .qfooter{
 justify-content: space-between;
 margin-top: 30px}
+.edit-steps{display:flex;gap:8px;overflow-x:auto;flex-wrap:nowrap;padding:2px 0 12px;margin:0 0 8px;-webkit-overflow-scrolling:touch}
+.edit-steps button{flex:0 0 auto;border:1px solid var(--line);background:var(--card-2);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;white-space:nowrap}
+.edit-steps button[aria-current=step]{background:var(--ink);color:var(--card-2);border-color:var(--ink)}
+@media(min-width:768px){.edit-steps{flex-wrap:wrap;overflow:visible}}
 .two{
 display: grid;
 grid-template-columns: 1fr 1fr;

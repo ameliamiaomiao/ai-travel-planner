@@ -163,6 +163,8 @@ function exampleCoverage() {
 }
 
 const hits = [];
+const appSrc = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+if (/unfit-notice|Too many picks|选得太多/.test(appSrc)) hits.push('js/app.js: overflow panel must not render on the itinerary');
 hits.push(...scanHtml(fs.readFileSync(path.join(root, 'index.html'), 'utf8')));
 hits.push(...exampleCoverage());
   for (const name of fs.readdirSync(path.join(root, 'js')).sort()) {

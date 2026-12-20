@@ -192,7 +192,19 @@ function startServer() {
     await evalJs(`document.getElementById('pick-close') && document.getElementById('pick-close').click()`);
     await click('[data-testid=pick-next]');
     await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'generated plan');
+    if (await evalJs(`!!document.querySelector('[data-testid=unfit-notice]')`)) throw new Error('overflow panel should not render');
     await grab(width, 'generated-plan');
+    if (await evalJs(`!!document.querySelector('[data-testid=change-answers]')`)) {
+      await click('[data-testid=change-answers]');
+      await waitFor(`!!document.querySelector('[data-testid=edit-steps]')`, 'edit steps');
+      if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
+        const edit = await evalJs(`(()=>({tabs:[...document.querySelectorAll('[data-edit-step]')].map(b=>b.textContent.trim()), save:(document.querySelector('[data-testid=q-save-trip]')||{}).textContent||''}))()`);
+        if (!edit.tabs.includes('日期') || !edit.tabs.includes('同行人') || edit.save !== '保存并更新行程') throw new Error('edit mode copy: ' + JSON.stringify(edit));
+      }
+      await grab(width, 'edit-answers');
+      await click('[data-testid=q-save-trip]');
+      await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'plan after edit save');
+    }
   }
   for (const width of [320, 390, 1280]) {
     await boot(width);

@@ -1302,6 +1302,11 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Saved finished plan": "已保存完成的计划",
   "Too many picks ·": "选得太多 ·",
   "didn't fit": "放不下",
+  "No time left": "时间不够",
+  "Remove": "移除",
+  "Closed those days": "这几天都关门",
+  "Booked · time conflict": "已预订 · 时间冲突",
+  "Beijing": "北京",
   "No fitting swap": "没有合适的替换",
   "Item removed. Undo is available for 8 seconds.": "已移除。8 秒内可以撤销。",
   "Item updated.": "已更新这一项。",
@@ -1517,5 +1522,7 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Free time": "自由活动",
   "Day": "天",
   "Photos, swipe for more": "照片，左右滑动查看更多",
-  "Photo": "照片"
+  "Photo": "照片",
+  "Showing the area. A few stops don’t have a precise pin yet.": "正在显示大致区域。有几站还没有精确位置。",
+  "A few stops don’t have a precise pin yet.": "有几站还没有精确位置。"
 });

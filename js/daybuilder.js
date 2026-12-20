@@ -104,6 +104,23 @@ function range(start, end) {
     if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.timeRange(start, end);
     return clock(start) + '–' + clock(end);
 }
+function oahuPlan() {
+    const plan = planSource;
+    if (!plan || plan.id === 'oahu-demo-2026-11' || plan.destinationId === 'oahu') return true;
+    return /oahu|hawaii|honolulu|waikiki/i.test([plan.title, plan.destination, plan.destinationId, plan.stay].join(' '));
+}
+function tripHome() {
+    const plan = sourcePlan();
+    const stay = String(stayOverride || plan.stay || '').split(' · ')[0].trim();
+    if (stay && !/^(city center|Kahala|Waikiki)$/i.test(stay)) return stay;
+    return String(plan.destination || plan.title || '').split(',')[0].trim();
+}
+function itemPlace(item) {
+    const given = String(item.place || item.area || '').trim();
+    if (oahuPlan()) return given || (item.pick ? given : place(item.title || 'Activity'));
+    if (given && !/^(Waikiki|Kahala)$/i.test(given)) return given;
+    return tripHome();
+}
 function place(title) {
     if (/Kewalo|dive|parasail/i.test(title)) return 'Kewalo Basin';
     if (/Kualoa|Aunty Pat|Jurassic|Grab-and-go breakfast/i.test(title)) return 'Kualoa Ranch';
@@ -212,7 +229,7 @@ function duration(item) {
 }
 function convert(item = {}) {
     return {
-        fixedBooking:item.fixedBooking, flight:item.flight, flightDirection:item.flightDirection, airport:item.airport, inboundRide:item.inboundRide, transportMode:item.transportMode, locked:!!item.locked, category:item.category, area:item.area, lat:item.lat, lng:item.lng, photo:item.photo, price:item.price, costEstimate:item.costEstimate, movementMinutes:item.movementMinutes, closed:item.closed, hours:item.hours, rules:item.rules, needsTicket:item.needsTicket, booking:item.booking, tour:item.tour, bookingLabel:item.bookingLabel, bookable:item.bookable, booked:item.booked, id: item.id, sourceId: item.id, desc: item.desc, wellness: item.wellness, title: clean(item.title || 'Activity'), place: item.pick ? item.place : place(item.title || 'Activity'), preferred: parse(item.time),
+        fixedBooking:item.fixedBooking, flight:item.flight, flightDirection:item.flightDirection, airport:item.airport, inboundRide:item.inboundRide, transportMode:item.transportMode, locked:!!item.locked, category:item.category, area:item.area, lat:item.lat, lng:item.lng, photo:item.photo, price:item.price, costEstimate:item.costEstimate, movementMinutes:item.movementMinutes, closed:item.closed, hours:item.hours, rules:item.rules, needsTicket:item.needsTicket, booking:item.booking, tour:item.tour, bookingLabel:item.bookingLabel, bookable:item.bookable, booked:item.booked, id: item.id, sourceId: item.id, desc: item.desc, wellness: item.wellness, title: clean(item.title || 'Activity'), place: itemPlace(item), preferred: parse(item.time),
         duration: item.kind==='flight'?0:item.pick ? item.duration : duration(item), manualTime:!!item.pick, walkNext: /approx\. 5 min walk/.test(item.travelToNext || ''), kind: item.kind, tags: item.tags || (/intro dive/i.test(item.title) ? ['dive'] : /sunset/i.test(item.title) ? ['sunset'] : []),
         estimate: !/(?:About|allow about|2\.5)\s*\d*\.?\d* h\b/i.test(item.desc),
         detail: parse(item.time) === null ? item.time + ' · confirm flight time' : ''
@@ -668,6 +685,11 @@ function mount(root, ctx = {}) {
         try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
     }
     const days = saved.days || {};
+    if (!oahuPlan()) Object.values(days).forEach(day => {
+        (day.items || []).concat(day.unscheduled || []).forEach(item => {
+            if (/^(Waikiki|Kahala)$/i.test(item.place || '')) item.place = tripHome();
+        });
+    });
     if(window.GoNowFlights&&flightAnswers&&(flightAnswers.flightsStep||flightAnswers.arrivalTime||flightAnswers.returnTime)){
         const w=window.GoNowFlights.windowFor(flightAnswers);
         [sourcePlan().days[0],sourcePlan().days.at(-1)].forEach((d,index)=>{

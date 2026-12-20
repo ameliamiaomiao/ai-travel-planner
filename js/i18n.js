@@ -221,7 +221,10 @@
     [/^English$/, '英文'],
     [/^Undo$/, '撤销'],
     [/^↶ Undo$/, '↶ 撤销'],
-    [/^Change undone$/, '已撤销这次修改']
+    [/^Change undone$/, '已撤销这次修改'],
+    [/^Booked (.+) · outside your dates$/, '已预订 $1 · 不在行程日期内'],
+    [/^Booked (.+) · on your travel day$/, '已预订 $1 · 在出行当天'],
+    [/^Booked (.+) · time conflict$/, '已预订 $1 · 时间冲突']
   ];
   function phrase(text) {
     if (text == null) return text;

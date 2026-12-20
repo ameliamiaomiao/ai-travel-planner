@@ -245,9 +245,9 @@
         if(window.GoNowFlights&&(a.flightsStep||a.arrivalTime||a.returnTime||a.flightTime)){
             var fw=window.GoNowFlights.windowFor(a),f=window.GoNowFlights;
             days[0].items=(f.added(a,'arrival')?[{id:'arrival-flight',title:f.label(a,'arrival'),kind:'flight',flightDirection:'arrival',time:f.clock(fw.landing),duration:0,locked:true,prep:[],bring:[],sources:[]}]:[]).concat([
-                {id:'arrival-stay',title:'Check in and settle in',kind:'stay',time:f.clock(fw.arrivalStart),desc:'About 30 min. Settle in.',prep:[],bring:[],sources:[]}]);
+                {id:'arrival-stay',title:'Check in and settle in',kind:'stay',time:f.clock(fw.arrivalStart),desc:'About 30 min. Settle in.',place:String(a.stay||a.destination||'').split(',')[0].trim(),prep:[],bring:[],sources:[]}]);
             if(fw.arrivalStart>=1440)days[0].items=days[0].items.filter(function(i){return i.kind==='flight';});
-            if(fw.arrivalStart+90<1440)days[0].items.push({id:'arrival-meal',title:'Evening meal near hotel',kind:'meal',time:f.clock(fw.arrivalStart+30),desc:'About 60 min. Choose nearby.',prep:[],bring:[],sources:[]});
+            if(fw.arrivalStart+90<1440)days[0].items.push({id:'arrival-meal',title:'Evening meal near hotel',kind:'meal',time:f.clock(fw.arrivalStart+30),desc:'About 60 min. Choose nearby.',place:String(a.stay||a.destination||'').split(',')[0].trim(),prep:[],bring:[],sources:[]});
             days[n-1].items=[{id:'pick-airport',title:'Leave for the airport',kind:'travel',time:f.clock(fw.leave),desc:'About '+fw.road+' min.',duration:fw.road,locked:true,prep:[],bring:[],sources:[]}].concat(f.added(a,'return')?[{id:'return-flight',title:f.label(a,'return'),kind:'flight',flightDirection:'return',time:f.clock(fw.departure),duration:0,locked:true,prep:[],bring:[],sources:[]}]:[]);
         }
         var w=d.climate[month(a)-1];
