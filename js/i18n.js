@@ -177,6 +177,7 @@
     [/^(\d+) people · with (.+)$/, '$1 人 · 和 $2 一起'],
     [/^More options for (.+)$/, function (_, name) { return phrase(name) + ' 的更多操作'; }],
     [/^Delete your (.+) trip\?$/, '删除「$1」这趟行程？'],
+    [/^Delete (?!booking$)(.+)$/, function (_, name) { return '删除 ' + phrase(name); }],
     [/^Waiting for (.+) to check out$/, '等 $1 结账'],
     [/^(\d+) change waiting to sync$/, '还有 $1 处修改等待同步'],
     [/^(\d+) changes waiting to sync$/, '还有 $1 处修改等待同步'],

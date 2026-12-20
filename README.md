@@ -322,11 +322,10 @@ compatible; switching restores the selected trip's archive. Prep seen/tick
 state stays in `gonow.prep.v1`, keyed by saved trip ID. Opening a plan always shows the itinerary; Trip prep opens only through an explicit action. Shared links retain their separate view flow.
 
 Dashboard hooks: `dashboard`, `new-trip`, `trip-card`, `trip-status`,
-`today-block`, `back-dashboard`. Card titles open live plans or drafts. The
-More disclosure provides Open (finished snapshot when available), Edit draft,
-and Delete, with `view-finished`, `edit-draft`, `delete-trip` hooks. Delete uses
-a native modal `alertdialog`, focuses Cancel, restores focus on dismissal and
-moves focus to the remaining screen heading after deletion.
+`today-block`, `back-dashboard`. Card titles and Continue planning open live
+plans or drafts. Each card has a direct delete button with the `delete-trip`
+hook. Delete uses a native modal `alertdialog`, focuses Cancel, restores focus
+on dismissal and moves focus to the remaining screen heading after deletion.
 
 Transport/flight cards have compact inline plane/car/bus/shuttle SVGs and no
 photos; activities, meals and sights retain their verified photos. Day 1 and

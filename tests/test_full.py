@@ -176,11 +176,26 @@ async def reopen_dashboard(pg):
 async def dashboard_action(pg, action):
   card = pg.get_by_test_id('trip-card').first
   await card.wait_for()
-  menu = card.locator('.trip-menu')
-  more=menu.locator('[data-trip-more]')
-  if await more.get_attribute('aria-expanded')!='true':
-    await more.click()
-  await card.get_by_test_id(action).click()
+  if action == 'delete-trip':
+    await card.get_by_test_id('delete-trip').click()
+    return
+  title = card.locator('[data-open-trip]')
+  if await title.count():
+    await title.click()
+  elif await card.get_by_test_id('card-continue').count():
+    await card.get_by_test_id('card-continue').click()
+  else:
+    await card.get_by_test_id('card-trip-prep').click()
+  # Confirmed cards open the itinerary; draft-editor and finished-snapshot
+  # suites still reach those screens through the existing app routes.
+  if action == 'edit-draft' and await pg.get_by_test_id('draft-screen').count() == 0:
+    await pg.evaluate("window.__gonow.go('draft')")
+  if action == 'view-finished':
+    await pg.evaluate("""() => {
+      const api = window.__gonow;
+      api.state.viewing = 'finished';
+      api.go('plan');
+    }""")
 
 async def choose_flight_time(pg, value):
   # Flight edits now share a two-row sheet; preserve clock-picker coverage.
