@@ -75,6 +75,17 @@ GoNowI18n.add('en', {
     'book.reserve': 'Reserve',
     'book.editHotel': 'Edit your hotel',
     'book.addHotel': 'Add your hotel',
-    'budget.hint': 'This pick is above the daily budget. You can keep it.'
+    'budget.hint': 'This pick is above the daily budget. You can keep it.',
+    'map.skip': 'Skip to map',
+    'map.hide': 'Hide map',
+    'map.show': 'Show map',
+    'map.fullDay': 'See full day',
+    'map.follow': 'Follow itinerary',
+    'map.following': 'Following',
+    'map.hotel': 'Hotel',
+    'map.airport': 'Airport',
+    'map.minutes': '{mode} · {n} min',
+    'map.here': 'Stops here',
+    'map.zoomHere': 'Zoom in to these'
   }
 });

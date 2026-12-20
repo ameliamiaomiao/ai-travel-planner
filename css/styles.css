@@ -958,6 +958,37 @@ button[aria-pressed],[role=radio],[role=checkbox]{
 [data-testid="rank-badge"]{font-size:11px;max-width:240px;line-height:1.4;padding:6px 10px;border:1px solid var(--line);border-radius:18px}
 .stamped-footer{display:none;font-size:12px;text-align:center;margin:24px 0}.stamped-footer.shared-stamp{display:block}
 [data-testid="share-url"]{width:100%;min-width:0;font-size:12px}dialog{max-width:calc(100vw - 32px)}
+.plan-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,42%);gap:18px;align-items:start}
+.plan-mapcol{position:sticky;top:78px;z-index:20}
+.plan-mapcard{position:relative;background:var(--surface);border-radius:22px;box-shadow:var(--shadow-card);overflow:hidden}
+.plan-mapcard [data-testid=trip-map]{height:min(72vh,640px);min-height:420px}
+.mapctl-desk{position:absolute;z-index:500;top:12px;right:12px;display:flex;gap:6px}
+.mapctl-desk button,.map-foot button{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.mapctl-desk button[aria-pressed=true],.map-foot button[aria-pressed=true]{background:var(--ink);color:var(--on-accent)}
+.map-foot{display:none;gap:6px;padding:6px;align-items:center}
+.map-strip{display:none;width:100%;min-height:58px;align-items:center;gap:10px;padding:8px 12px;text-align:left}
+.skip-map{position:absolute;left:12px;top:-80px;z-index:80;padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--on-accent);font-weight:600}
+.skip-map:focus{top:8px}
+.stop-badge{display:inline-grid;place-items:center;min-width:28px;height:28px;margin-right:6px;border-radius:46% 54% 48% 52%;background:#C23B22;color:#FFFBF3;font:500 14px/1 var(--font-display)}
+.stop-badge.hotel,.stop-badge.airport{background:var(--soft);color:var(--ink);border-radius:10px;font-size:16px}
+.db-pair.is-current{outline:2px solid #C23B22;outline-offset:2px}
+.map-pin.hotel-pin,.map-pin.airport-pin{background:var(--soft);color:var(--ink);font-size:18px}
+.gm-range{min-width:56px;border-radius:999px;background:#C23B22;color:#FFFBF3;font-weight:600}
+.map-range-sheet{position:absolute;z-index:700;left:10px;right:10px;bottom:10px;max-height:60%;overflow:auto;background:var(--surface);border-radius:16px;box-shadow:var(--shadow-card);padding:8px}
+.map-range-sheet button{display:flex;width:100%;min-height:44px;align-items:center;gap:8px;text-align:left}
+.map-leg-label{background:rgba(255,251,243,.96);border:1px solid var(--line);border-radius:999px;padding:2px 8px;font:600 12px/1.3 var(--font-ui);white-space:nowrap}
+@media(max-width:767px){
+  .plan-split{display:flex;flex-direction:column}
+  .plan-mapcol{position:sticky;top:52px;order:0;width:100%}
+  .plan-mapcard [data-testid=trip-map]{height:clamp(150px,30vh,300px);min-height:150px}
+  .mapctl-desk{display:none}
+  .map-foot{display:flex}
+  body.map-collapsed .plan-mapcard{display:none}
+  body.map-collapsed .map-strip{display:flex}
+  .map-range-sheet{position:fixed;left:8px;right:8px;bottom:8px;max-height:60vh}
+  .plan-mapcard .leaflet-control-zoom{display:none}
+}
+@media (prefers-reduced-motion: reduce){.plan-mapcol,.db-pair{scroll-behavior:auto}}
 .treasure-map{background:var(--surface);border:1px solid var(--line);padding:24px;border-radius:24px;color:var(--ink)}
 .treasure-map ol{padding-left:0}.treasure-map [data-testid=map-stop-list]{list-style:none;padding-left:0}.treasure-map li{margin:0}.treasure-map .map-days button{text-align:center;max-width:none;font-size:15px;white-space:nowrap}.view-switch{margin:16px 0}.view-switch [aria-pressed=true]{background:var(--card-2);border-color:var(--boundary)}
 [data-testid=map-day-select][aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--on-accent);font-weight:500}

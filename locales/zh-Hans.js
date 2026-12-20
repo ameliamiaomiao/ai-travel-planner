@@ -75,6 +75,17 @@ GoNowI18n.add('zh-Hans', {
     'book.reserve': '预约',
     'book.editHotel': '修改酒店',
     'book.addHotel': '添加酒店',
-    'budget.hint': '这项超出了每天的预算，你仍可以保留。'
+    'budget.hint': '这项超出了每天的预算，你仍可以保留。',
+    'map.skip': '跳到地图',
+    'map.hide': '收起地图',
+    'map.show': '展开地图',
+    'map.fullDay': '看全天',
+    'map.follow': '跟随行程',
+    'map.following': '跟随中',
+    'map.hotel': '酒店',
+    'map.airport': '机场',
+    'map.minutes': '{mode} · {n} 分钟',
+    'map.here': '这里的地点',
+    'map.zoomHere': '放大查看这几个'
   }
 });

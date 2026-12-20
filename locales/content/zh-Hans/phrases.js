@@ -1452,5 +1452,7 @@ GoNowI18n.addPhrases('zh-Hans', {
   "Egg musubi": "鸡蛋饭团",
   "Rice ball": "饭团",
   "Laulau": "芋叶包肉",
-  "Hawaiian plate": "夏威夷拼盘"
+  "Hawaiian plate": "夏威夷拼盘",
+  "Walk": "步行",
+  "Shuttle": "接驳车"
 });
