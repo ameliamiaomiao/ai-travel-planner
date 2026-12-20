@@ -120,7 +120,7 @@ function tx(s){var I=window.GoNowI18n;return I&&I.lang==='zh-Hans'?I.phrase(s):s
 
   // ---------- icons (24px grid, 1.5px line) ----------
   const P={
-    menu:'M4 7h16M4 12h16M4 17h16',close:'M6 6l12 12M18 6L6 18',more:'M5.5 12h.01M12 12h.01M18.5 12h.01',
+    menu:'M4 7h16M4 12h16M4 17h16',close:'M6 6l12 12M18 6L6 18',more:'M5.5 12h.01M12 12h.01M18.5 12h.01',trash:'M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6',
     check:'M5 12.5l4.2 4.2L19 7',plus:'M12 5v14M5 12h14',chevron:'M9 6l6 6-6 6',back:'M15 6l-6 6 6 6',arrow:'M5 12h14M13 6l6 6-6 6',
     external:'M14 5h5v5M19 5l-8 8M18 14v5H5V6h5',lock:'M6.5 10.5h11v9h-11zM8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5',
     leaf:'M5 19c0-8 5-13 14-14 0 9-5 14-13 14M5 19l7-7',pin:'M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21zM12 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4',

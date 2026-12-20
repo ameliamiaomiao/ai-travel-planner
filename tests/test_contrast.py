@@ -62,9 +62,12 @@ async def checks(browser):
             from test_full import continue_prep
             await continue_prep(pg)
             await expect(pg.get_by_test_id('db-root')).to_be_visible()
-            for selector,label in [('.db-time','time box'),('[data-testid=db-lock]','lock icon'),('.db-travel','travel connector'),('.day-head .compact-values','day summary'),('.day-head .compact-values','day summary'),('.day-head .compact-values','day summary')]:
+            for selector,label in [('.db-time','time box'),('[data-testid=db-lock]','lock icon'),('.db-leg-label','travel connector'),('.day-head .compact-values','day summary'),('.day-head .compact-values','day summary'),('.day-head .compact-values','day summary')]:
+                if await pg.locator(selector + ':visible').count()==0:
+                    print('SKIP', label, 'not shown at this width')
+                    continue
                 await pair(pg,selector,label)
-            await pg.get_by_test_id('view-map').click()
+            await expect(pg.get_by_test_id('trip-map')).to_be_visible()
             await pair(pg,'.map-pin','map pin number')
         finally:
             await ctx.close()

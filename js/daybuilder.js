@@ -104,6 +104,23 @@ function range(start, end) {
     if (typeof window !== 'undefined' && window.GoNowI18n && window.GoNowI18n.lang === 'zh-Hans') return window.GoNowI18n.timeRange(start, end);
     return clock(start) + '–' + clock(end);
 }
+function oahuPlan() {
+    const plan = planSource;
+    if (!plan || plan.id === 'oahu-demo-2026-11' || plan.destinationId === 'oahu') return true;
+    return /oahu|hawaii|honolulu|waikiki/i.test([plan.title, plan.destination, plan.destinationId, plan.stay].join(' '));
+}
+function tripHome() {
+    const plan = sourcePlan();
+    const stay = String(stayOverride || plan.stay || '').split(' · ')[0].trim();
+    if (stay && !/^(city center|Kahala|Waikiki)$/i.test(stay)) return stay;
+    return String(plan.destination || plan.title || '').split(',')[0].trim();
+}
+function itemPlace(item) {
+    const given = String(item.place || item.area || '').trim();
+    if (oahuPlan()) return given || (item.pick ? given : place(item.title || 'Activity'));
+    if (given && !/^(Waikiki|Kahala)$/i.test(given)) return given;
+    return tripHome();
+}
 function place(title) {
     if (/Kewalo|dive|parasail/i.test(title)) return 'Kewalo Basin';
     if (/Kualoa|Aunty Pat|Jurassic|Grab-and-go breakfast/i.test(title)) return 'Kualoa Ranch';
@@ -212,7 +229,7 @@ function duration(item) {
 }
 function convert(item = {}) {
     return {
-        fixedBooking:item.fixedBooking, flight:item.flight, flightDirection:item.flightDirection, airport:item.airport, inboundRide:item.inboundRide, transportMode:item.transportMode, locked:!!item.locked, category:item.category, area:item.area, lat:item.lat, lng:item.lng, photo:item.photo, price:item.price, costEstimate:item.costEstimate, movementMinutes:item.movementMinutes, closed:item.closed, hours:item.hours, rules:item.rules, needsTicket:item.needsTicket, booking:item.booking, tour:item.tour, bookingLabel:item.bookingLabel, bookable:item.bookable, booked:item.booked, id: item.id, sourceId: item.id, desc: item.desc, wellness: item.wellness, title: clean(item.title || 'Activity'), place: item.pick ? item.place : place(item.title || 'Activity'), preferred: parse(item.time),
+        fixedBooking:item.fixedBooking, flight:item.flight, flightDirection:item.flightDirection, airport:item.airport, inboundRide:item.inboundRide, transportMode:item.transportMode, locked:!!item.locked, category:item.category, area:item.area, lat:item.lat, lng:item.lng, photo:item.photo, price:item.price, costEstimate:item.costEstimate, movementMinutes:item.movementMinutes, closed:item.closed, hours:item.hours, rules:item.rules, needsTicket:item.needsTicket, booking:item.booking, tour:item.tour, bookingLabel:item.bookingLabel, bookable:item.bookable, booked:item.booked, id: item.id, sourceId: item.id, desc: item.desc, wellness: item.wellness, title: clean(item.title || 'Activity'), place: itemPlace(item), preferred: parse(item.time),
         duration: item.kind==='flight'?0:item.pick ? item.duration : duration(item), manualTime:!!item.pick, walkNext: /approx\. 5 min walk/.test(item.travelToNext || ''), kind: item.kind, tags: item.tags || (/intro dive/i.test(item.title) ? ['dive'] : /sunset/i.test(item.title) ? ['sunset'] : []),
         estimate: !/(?:About|allow about|2\.5)\s*\d*\.?\d* h\b/i.test(item.desc),
         detail: parse(item.time) === null ? item.time + ' · confirm flight time' : ''
@@ -645,6 +662,7 @@ function mount(root, ctx = {}) {
     if(window.GoNowFlights&&flightAnswers&&(flightAnswers.flightsStep||flightAnswers.arrivalTime||flightAnswers.returnTime)){
         const w=window.GoNowFlights.windowFor(flightAnswers),ends=[sourcePlan().days[0],sourcePlan().days.at(-1)];
         ends.forEach((d,index)=>{
+            if(!window.GoNowFlights.added(flightAnswers,index?'return':'arrival'))return;
             const direction=index?'return':'arrival',at=index?w.departure:w.landing;
             let anchor=d.items.find(i=>i.flightDirection===direction||i.kind==='flight'||(!index&&/land at|arrival flight/i.test(i.title)));
             if(!anchor){anchor={id:direction+'-flight',prep:[],bring:[],sources:[]};d.items.push(anchor);}
@@ -667,6 +685,11 @@ function mount(root, ctx = {}) {
         try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
     }
     const days = saved.days || {};
+    if (!oahuPlan()) Object.values(days).forEach(day => {
+        (day.items || []).concat(day.unscheduled || []).forEach(item => {
+            if (/^(Waikiki|Kahala)$/i.test(item.place || '')) item.place = tripHome();
+        });
+    });
     if(window.GoNowFlights&&flightAnswers&&(flightAnswers.flightsStep||flightAnswers.arrivalTime||flightAnswers.returnTime)){
         const w=window.GoNowFlights.windowFor(flightAnswers);
         [sourcePlan().days[0],sourcePlan().days.at(-1)].forEach((d,index)=>{
@@ -799,6 +822,16 @@ function mount(root, ctx = {}) {
                 if(direction){const copy={...i,title:window.GoNowFlights.label(a,direction),flight:false,flightDirection:direction,kind:'flight',duration:0,preferred:direction==='arrival'?w.landing:w.departure,locked:true};delete copy.textTime;delete copy.detail;return copy;}
                 if(on===last&&i.kind==='travel'&&/airport|HNL/i.test(i.title))return {...i,preferred:w.leave,duration:w.road,manualTime:true};
                 return i;
+            });
+        }
+        const flightAnswers=ctx.flightAnswers||{};
+        if(window.GoNowFlights&&flightAnswers.flightsStep){
+            const first=sourcePlan().days[0]?.date,last=sourcePlan().days.at(-1)?.date;
+            intent=intent.filter(i=>{
+                if(!(i.kind==='flight'||i.flightDirection||i.flight))return true;
+                const direction=i.flightDirection||(on===first?'arrival':'return');
+                if(on!==first&&on!==last)return true;
+                return window.GoNowFlights.added(flightAnswers,direction==='arrival'?'arrival':'return');
             });
         }
         const result=reflow({...stored,items:stored.chronological?intent.map(i=>({...i,manualTime:true})):intent}, {...ctx,flightTime});
@@ -1346,6 +1379,16 @@ function mount(root, ctx = {}) {
         flush();
         return html.join('');
     }
+    function flightHint(on) {
+        const plan = sourcePlan();
+        const first = plan.days && plan.days[0] && plan.days[0].date;
+        const answers = ctx.flightAnswers || {};
+        if (ctx.shared || on !== first || !window.GoNowFlights || window.GoNowFlights.added(answers, 'arrival')) return '';
+        const I = window.GoNowI18n;
+        const line = I && I.t ? I.t('flight.none') : 'No flight added — starting in the afternoon';
+        const add = I && I.t ? I.t('flight.add') : 'Add flight';
+        return `<p class="flight-hint" data-testid="flight-hint">${esc(line)} · <button type="button" class="text-link" data-testid="add-flight">${esc(add)}</button></p>`;
+    }
     function dayIndex(on) {
         return sourcePlan().days.findIndex(day => day.date === on);
     }
@@ -1379,10 +1422,9 @@ function mount(root, ctx = {}) {
         const edited = dayEdited(date);
         content.innerHTML = `<div class="db-heading"><h2>${tx(ctx.dayHead ? 'Your days' : 'Build your day')}</h2><span class="db-summary" data-testid="db-summary">${tx(summary)}</span></div>
             <div class="db-days" data-testid="db-day" role="group" aria-label="${esc(tx('Oahu day'))}">${chips}</div>
-            ${card(`<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
+            ${card(`${flightHint(date)}<div class="db-day" data-testid="db-day-list">${result.items.length ? timelineHTML(result) : '<p class="db-empty" data-testid="day-empty">'+tx('Nothing planned yet · rest easy')+'</p>'}</div>
             <div class="day-tail"><button type="button" class="day-add-link" data-testid="day-add-own" data-db-action="add-own">${tx('+ Add my own')}</button>${edited && !resetOpen ? '<button type="button" class="day-add-link" data-testid="day-reset" data-db-action="reset">'+tx('Reset to suggested')+'</button>' : ''}${resetOpen ? '<div class="day-reset-prompt"><span>'+tx('Reset this day? Locked and booked items stay.')+'</span><div><button type="button" data-db-action="reset-confirm" data-testid="day-reset-confirm">'+tx('Reset')+'</button><button type="button" data-db-action="reset-cancel" data-testid="day-reset-cancel">'+tx('Cancel')+'</button></div></div>' : ''}</div>
             ${ctx.dayExtras ? ctx.dayExtras(date) : ''}
-            ${ctx.shared && d.unscheduled.length ? `<section data-testid="unscheduled-section"><h3>Unscheduled</h3><ul>${d.unscheduled.map(i => `<li>${esc(i.title)}</li>`).join('')}</ul></section>` : ''}
 `)}`;
         if (!reducedMotion()) {
             root.querySelectorAll('.db-conflict').forEach(element => {
@@ -1392,13 +1434,6 @@ function mount(root, ctx = {}) {
         }
         root.querySelectorAll('[aria-describedby]').forEach(row => row.matches('[data-db-id]') && row.querySelector('[data-db-action=handle]')?.setAttribute('aria-describedby', row.getAttribute('aria-describedby')));
         if (ctx.afterRender) ctx.afterRender(content, date);
-        const pending=d.unscheduled;
-        if(pending.length && !ctx.shared && typeof content.querySelector === 'function') {
-            content.querySelector('[data-testid=db-day-list]').insertAdjacentHTML('afterend','<section data-testid="needs-time"><h3>'+tx('Needs a time')+'</h3></section>');
-            // Only untimed items get scheduling controls; the day has no ideas chest.
-            const tray=document.createElement('div');tray.className='db-tray';tray.dataset.testid='db-tray';tray.innerHTML=pending.map(i=>pair(i,true)).join('');
-            content.querySelector('[data-testid=needs-time]').append(tray);
-        }
         if (focus) {
             const row = Array.from(root.querySelectorAll('[data-db-id]')).find(e => e.dataset.dbId === focus.id && e.dataset.dbZone === focus.zone);
             const target=row?.querySelector(`[data-db-action="${focus.action || 'handle'}"]`);
@@ -1556,8 +1591,8 @@ function mount(root, ctx = {}) {
             if (detail) detail.hidden = open;
             return;
         }
-        const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-flight-conflict-edit]');
-        if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
+        const flightEditButton=e.target.closest('[data-testid=edit-flight],[data-testid=add-flight],[data-flight-conflict-edit]');
+        if(flightEditButton&&(flightEditButton.dataset.testid==='edit-flight'||flightEditButton.dataset.testid==='add-flight'||flightEditButton.dataset.flightConflictEdit!==undefined)){editFlights();return;}
         const flightButton=e.target.closest('[data-testid=add-flight-time]');
         if(flightButton){flightButton.previousElementSibling.dataset.flightDirection=date===sourcePlan().days[0]?.date?'arrival':'departure';window.GoNowTimepicker.open(flightButton.previousElementSibling,flightButton);return;}
         if (suppressClick) { suppressClick = false; if (e.target.closest('[data-db-id]')) return; }

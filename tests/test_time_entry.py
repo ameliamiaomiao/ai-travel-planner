@@ -197,10 +197,13 @@ async def checks(browser, base, width):
             await expect(pg.get_by_test_id('tray-toggle')).to_have_attribute('aria-expanded', 'false')
             await expect(pg.get_by_test_id('tray-toggle')).to_be_focused()
         await pg.get_by_test_id('db-day-2026-11-27').click()
-        await expect(pg.get_by_test_id('needs-time')).to_be_visible()
-        await tray.locator('[data-db-id="'+identity+'"]').get_by_test_id('schedule-item').click()
-        await pg.get_by_test_id('schedule-dialog').locator('[name=start]').fill('12:00')
-        await pg.get_by_test_id('schedule-dialog').get_by_role('button', name='Schedule', exact=True).click()
+        await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
+        await pg.evaluate("""id => {
+            const day = DayBuilder.getDay();
+            const item = (day.unscheduled || []).find(i => i.id === id);
+            if (!item) throw new Error('missing unscheduled item');
+            DayBuilder.addToDay('2026-11-27', {title: item.title, time: '12:00', duration: item.duration, place: item.place});
+        }""", identity)
         if await pg.get_by_test_id('move-conflict').count(): await pg.get_by_test_id('conflict-keep').click()
         row = day.locator('[data-db-id="'+identity+'"]')
         await (await card_action(pg, row, 'db-move-day')).click()
@@ -238,20 +241,20 @@ async def checks(browser, base, width):
         await (await card_action(pg, suggestion, 'db-remove')).click()
         await expect(suggestion).to_have_count(0)
         # Needs a time is outside db-day-list, so locate its tray from the page.
-        pending = pg.get_by_test_id('needs-time').locator('[data-db-zone=tray][data-db-id="2026-11-26-4"]')
-        await expect(pending).to_be_visible()
+        await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
         await open_add_menu(pg)
         await pg.get_by_test_id('day-reset').click();await pg.get_by_test_id('day-reset-confirm').click()
         await expect(lamer.get_by_test_id('db-time')).to_have_text('6:00 PM–8:00 PM')
         # Reset restores the day row and removes its untimed tray copy.
         await expect(suggestion).to_have_count(1)
-        await expect(pending).to_have_count(0)
+        await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
         # Reset preserves title content regardless of layout whitespace.
         assert ''.join((await suggestion.get_by_test_id('db-activity').locator('strong').first.text_content()).split()) == suggestion_title
         await expect(tray.locator('[data-db-id]')).to_have_count(0)
         await pg.evaluate("DayBuilder.addToDay('2026-11-26',{title:'Reset sentinel'})")
-        # Item F: untimed items retain their separate Needs a time controls, with no ideas chest.
-        assert await tray.locator('[data-db-id]').count() == 1
+        # Untimed items stay off the day view; the unscheduled box is gone.
+        await expect(pg.get_by_test_id('needs-time')).to_have_count(0)
+        assert await tray.locator('[data-db-id]').count() == 0
         await open_add_menu(pg)
         await pg.get_by_test_id('day-reset').click();await pg.get_by_test_id('day-reset-confirm').click()
         await expect(tray.locator('[data-db-id]')).to_have_count(0)

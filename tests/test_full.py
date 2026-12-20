@@ -176,11 +176,26 @@ async def reopen_dashboard(pg):
 async def dashboard_action(pg, action):
   card = pg.get_by_test_id('trip-card').first
   await card.wait_for()
-  menu = card.locator('.trip-menu')
-  more=menu.locator('[data-trip-more]')
-  if await more.get_attribute('aria-expanded')!='true':
-    await more.click()
-  await card.get_by_test_id(action).click()
+  if action == 'delete-trip':
+    await card.get_by_test_id('delete-trip').click()
+    return
+  title = card.locator('[data-open-trip]')
+  if await title.count():
+    await title.click()
+  elif await card.get_by_test_id('card-continue').count():
+    await card.get_by_test_id('card-continue').click()
+  else:
+    await card.get_by_test_id('card-trip-prep').click()
+  # Confirmed cards open the itinerary; draft-editor and finished-snapshot
+  # suites still reach those screens through the existing app routes.
+  if action == 'edit-draft' and await pg.get_by_test_id('draft-screen').count() == 0:
+    await pg.evaluate("window.__gonow.go('draft')")
+  if action == 'view-finished':
+    await pg.evaluate("""() => {
+      const api = window.__gonow;
+      api.state.viewing = 'finished';
+      api.go('plan');
+    }""")
 
 async def choose_flight_time(pg, value):
   # Flight edits now share a two-row sheet; preserve clock-picker coverage.
@@ -523,14 +538,12 @@ async def batch_a_checks(b,base,label):
   await pg.emulate_media(media='screen')
   await pg.wait_for_timeout(2800)
   ok(f'{label} plan toast fully gone after auto-dismiss', await pg.locator('#toast').evaluate("e=>e.textContent==='' && (e.getBoundingClientRect().height===0 || getComputedStyle(e).opacity==='0')"))
-  ok(f'{label} list default', await pg.get_by_test_id('view-list').get_attribute('aria-pressed')=='true' and not await pg.get_by_test_id('treasure-map').is_visible())
-  await pg.get_by_test_id('view-map').click()
-  ok(f'{label} map has five day buttons and no overflow', await pg.get_by_test_id('treasure-map').is_visible() and await pg.get_by_test_id('map-day').count()==5 and not await overflow(pg))
-  await pg.get_by_test_id('map-day').nth(2).focus(); await pg.keyboard.press('Enter')
-  ok(f'{label} map keyboard opens and focuses day in list', await pg.get_by_test_id('view-list').get_attribute('aria-pressed')=='true' and await pg.get_by_test_id('db-day-2026-11-27').get_attribute('aria-pressed')=='true' and await pg.get_by_test_id('db-day-2026-11-27').evaluate('e=>e===document.activeElement') and await pg.locator('#day-2').is_visible())
-  await pg.get_by_test_id('view-map').click(); await pg.reload(); await reopen(pg); await continue_prep(pg)
-  ok(f'{label} map preference persists', await pg.get_by_test_id('treasure-map').is_visible())
-  await pg.get_by_test_id('view-list').click()
+  ok(f'{label} itinerary and map share the plan', await pg.get_by_test_id('treasure-map').is_visible() and await pg.get_by_test_id('db-day-list').is_visible() and await pg.get_by_test_id('view-map').count()==0)
+  ok(f'{label} map controls and no overflow', await pg.get_by_test_id('map-full-day').count()>=1 and await pg.get_by_test_id('db-day').locator('button').count()==5 and not await overflow(pg))
+  await pg.get_by_test_id('db-day-2026-11-27').focus(); await pg.keyboard.press('Enter')
+  ok(f'{label} day keyboard opens that day beside the map', await pg.get_by_test_id('db-day-2026-11-27').get_attribute('aria-pressed')=='true' and await pg.get_by_test_id('treasure-map').is_visible())
+  await pg.reload(); await reopen(pg); await continue_prep(pg)
+  ok(f'{label} map stays beside the itinerary', await pg.get_by_test_id('treasure-map').is_visible() and await pg.get_by_test_id('db-day-list').is_visible())
   # Edit a note and remove a different stop before both exports.
   edited_title=(await pg.locator('.item h3').first.text_content()).strip()
   await open_for(pg.get_by_test_id('item-edit').first); await pg.get_by_test_id('item-edit').first.click()

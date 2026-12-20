@@ -115,7 +115,7 @@ function planPrompt(input){
   '- Keep stops in the same area on the same day and leave travel time between them.',
   '- note: one short sentence on how you arranged the days. No emoji.',
   outputLine(input&&input.lang),
-  'Trip: '+JSON.stringify({destination:input.destination,dates:input.dates,feel:input.feel,weather:input.weather}),
+  'Trip: '+JSON.stringify({destination:input.destination,dates:input.dates,feel:input.feel,weather:input.weather,preferences:input.preferences||{},constraints:input.constraints||{}}),
   'Picks: '+JSON.stringify(input.picks)].join('\n');
 }
 function readPlan(raw,input){
@@ -255,7 +255,7 @@ function weatherLine(w){
  const zh=root.GoNowI18n&&root.GoNowI18n.lang==='zh-Hans';
  const hi=zh?root.GoNowI18n.tempF(w.hi):w.hi+'°',lo=zh?root.GoNowI18n.tempF(w.lo):w.lo+'°';
  if(w.kind==='forecast')return hi+' / '+lo+(w.rain!=null?(zh?' · 降雨概率 '+w.rain+'%':' · '+w.rain+'% rain'):'');
- return (zh?'去年 ':'Last year ')+hi+' / '+lo+(w.rainMm>=1?(zh?' · 有雨':' · rainy'):'');
+ return (zh?'往年同期参考 ':'Typical for this date ')+hi+' / '+lo+(w.rainMm>=1?(zh?' · 有雨':' · rainy'):'');
 }
 const wet=w=>!!w&&(w.kind==='forecast'?w.rain>=60:w.rainMm>=5);
 const wcache={},WKEY='gonow:weather:';

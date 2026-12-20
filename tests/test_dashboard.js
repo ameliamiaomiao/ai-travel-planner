@@ -16,4 +16,8 @@ for(const confirmed of [false,undefined,null,'true'])assert.equal(D.status({conf
 assert.equal(D.status({confirmed:true},{today:'2026-11-26'}).label,'Ready');
 assert.equal(D.status({...trip,confirmed:true,snapshot:null},{today:'2026-11-14'}).label,'Upcoming · 11 days');
 assert.equal(D.status({...trip,confirmed:false},{today:'2026-11-30'}).label,'Ready');
+const app=require('fs').readFileSync(require('path').join(__dirname,'../js/app.js'),'utf8');
+assert.ok(app.includes('data-testid="delete-trip"'), 'dashboard cards keep a direct delete button');
+assert.ok(!app.includes('data-trip-more'), 'dashboard cards no longer render the more menu');
+assert.ok(!app.includes("btn('Edit draft'"), 'dashboard cards no longer offer Edit draft');
 console.log('PASS dashboard status, destination date boundaries and today override');

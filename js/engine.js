@@ -178,7 +178,7 @@
                 var count=a.pace==='Easy'?2:a.pace==='Full-on'?4:3;
                 var styles=selectedStyles(a);
                 for(var j=0; j<count; j++) {
-                    var style=styles[(i+j)%styles.length], choices=(d.activities[style]||[]).filter(function(title){return !/breakfast|lunch|dinner/i.test(title);});choices=choices.length?choices:styles.map(function(key){return d.activities[key];}).find(function(list){return list&&list.length;})||d.activities.scenic;
+                    var style=styles[(i+j)%styles.length], care=window.GoNowConstraints&&window.GoNowConstraints.neutral(a), choices=(d.activities[style]||[]).filter(function(title){return !/breakfast|lunch|dinner/i.test(title)&&!(care&&window.GoNowConstraints.blocks({name:title,title:title},care));});choices=choices.length?choices:styles.map(function(key){return d.activities[key];}).find(function(list){return list&&list.length;})||d.activities.scenic;
                     arr.push( {
                         time:['10:00 AM', '1:00 PM', '3:30 PM', '5:00 PM'][j], kind:style==='hotel'?'rest':'activity', title:choices[(i+j)%choices.length], desc:'Template suggestion. Choose an operator or location at booking; confirm accessibility and suitability.', bookable:style==='nature', bring:['water', 'sun', 'shoes'].concat(style==='nature'?['swim']:[]), prep:[ {
                             type:'book', text:'Book popular tours 1–2 weeks ahead.', sources:[]
@@ -244,12 +244,11 @@
         });
         if(window.GoNowFlights&&(a.flightsStep||a.arrivalTime||a.returnTime||a.flightTime)){
             var fw=window.GoNowFlights.windowFor(a),f=window.GoNowFlights;
-            days[0].items=[{id:'arrival-flight',title:f.label(a,'arrival'),kind:'flight',flightDirection:'arrival',time:f.clock(fw.landing),duration:0,locked:true,prep:[],bring:[],sources:[]},
-                {id:'arrival-stay',title:'Check in and settle in',kind:'stay',time:f.clock(fw.arrivalStart),desc:'About 30 min. Settle in.',prep:[],bring:[],sources:[]}];
+            days[0].items=(f.added(a,'arrival')?[{id:'arrival-flight',title:f.label(a,'arrival'),kind:'flight',flightDirection:'arrival',time:f.clock(fw.landing),duration:0,locked:true,prep:[],bring:[],sources:[]}]:[]).concat([
+                {id:'arrival-stay',title:'Check in and settle in',kind:'stay',time:f.clock(fw.arrivalStart),desc:'About 30 min. Settle in.',place:String(a.stay||a.destination||'').split(',')[0].trim(),prep:[],bring:[],sources:[]}]);
             if(fw.arrivalStart>=1440)days[0].items=days[0].items.filter(function(i){return i.kind==='flight';});
-            if(fw.arrivalStart+90<1440)days[0].items.push({id:'arrival-meal',title:'Evening meal near hotel',kind:'meal',time:f.clock(fw.arrivalStart+30),desc:'About 60 min. Choose nearby.',prep:[],bring:[],sources:[]});
-            days[n-1].items=[{id:'pick-airport',title:'Leave for the airport',kind:'travel',time:f.clock(fw.leave),desc:'About '+fw.road+' min.',duration:fw.road,locked:true,prep:[],bring:[],sources:[]},
-                {id:'return-flight',title:f.label(a,'return'),kind:'flight',flightDirection:'return',time:f.clock(fw.departure),duration:0,locked:true,prep:[],bring:[],sources:[]}];
+            if(fw.arrivalStart+90<1440)days[0].items.push({id:'arrival-meal',title:'Evening meal near hotel',kind:'meal',time:f.clock(fw.arrivalStart+30),desc:'About 60 min. Choose nearby.',place:String(a.stay||a.destination||'').split(',')[0].trim(),prep:[],bring:[],sources:[]});
+            days[n-1].items=[{id:'pick-airport',title:'Leave for the airport',kind:'travel',time:f.clock(fw.leave),desc:'About '+fw.road+' min.',duration:fw.road,locked:true,prep:[],bring:[],sources:[]}].concat(f.added(a,'return')?[{id:'return-flight',title:f.label(a,'return'),kind:'flight',flightDirection:'return',time:f.clock(fw.departure),duration:0,locked:true,prep:[],bring:[],sources:[]}]:[]);
         }
         var w=d.climate[month(a)-1];
         return {
@@ -337,13 +336,27 @@
         return Number(a.budget)/partySize(a)/tripDays(a);
     }
     // Rough ceiling for one meal or ticket. Unknown budgets are not filtered.
-    function maxRank(a) {
-        var ppd=perPersonPerDay(a);
-        if(ppd==null)return 4;
-        if(ppd<45)return 1;
-        if(ppd<100)return 2;
-        if(ppd<200)return 3;
+    function rankFor(amount) {
+        if(amount==null)return 4;
+        if(amount<25)return 1;
+        if(amount<60)return 2;
+        if(amount<120)return 3;
         return 4;
+    }
+    // Dining and tickets are only part of the daily budget. The rest covers the hotel, flights, and getting around.
+    function diningDailyCap(a) {
+        var ppd=perPersonPerDay(a);
+        return ppd==null?null:ppd*0.45;
+    }
+    function activityDailyCap(a) {
+        var ppd=perPersonPerDay(a);
+        return ppd==null?null:ppd*0.4;
+    }
+    function maxRank(a, item) {
+        var meal=item&&(item.meals||item.kind==='meal');
+        var cap=meal?diningDailyCap(a):activityDailyCap(a);
+        if(cap==null)return 4;
+        return rankFor(cap);
     }
     function wishText(a){return ((a&&a.mustdos)||'')+' '+((a&&a.foodLoves)||[]).join(' ');}
     function wantsFineDining(a){return /\bfine dining\b|\btasting menu\b|\bomakase\b|\bla mer\b/i.test(wishText(a));}
@@ -358,9 +371,9 @@
         if(wantsFineDining(a)&&priceRank(item&&item.price)>=4&&(item.meals||item.kind==='meal'))return true;
         var rank=priceRank(item&&item.price);
         if(!rank)return true;
-        return rank<=maxRank(a);
+        return rank<=maxRank(a, item);
     }
-    window.GoNowBudget={partySize:partySize, priceRank:priceRank, perPersonPerDay:perPersonPerDay, maxRank:maxRank, wantsFineDining:wantsFineDining, explicit:explicitChoice, fits:fitsPrice};
+    window.GoNowBudget={partySize:partySize, priceRank:priceRank, perPersonPerDay:perPersonPerDay, diningDailyCap:diningDailyCap, activityDailyCap:activityDailyCap, maxRank:maxRank, wantsFineDining:wantsFineDining, explicit:explicitChoice, fits:fitsPrice};
     window.Engine= {
         estimateCost:cost, dateRange:dateRange, matchDestination:matchDestination, recommend:recommend, buildTemplatePlan:buildTemplatePlan, applyAgeRules:applyAgeRules, tripDays:tripDays, originRegion:origin, planMeta:planMeta, knownWho:knownWho, knownAges:knownAges, partyCount:partyCount
     };

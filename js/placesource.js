@@ -60,6 +60,26 @@ function nearestHood(city,lat,lng){
  let best=null;for(const box of boxes){const d=placeKm({lat:lat,lng:lng},{lat:box[1],lng:box[2]});if(d<=box[3]&&(!best||d<best.d))best={name:box[0],d:d};}
  return best?best.name:'';
 }
+const THEME_PARK=/amusement[_ ]park|theme[_ ]park|disneyland|disney california|disneysea|universal studios|six flags|legoland|seaworld|knott'?s berry|europa-park|chimelong|迪士尼|环球影城|长隆/i;
+const PARK_RIDE=/space mountain|pirates of the caribbean|sleeping beauty|matterhorn|haunted mansion|big thunder|splash mountain|indiana jones|rise of the resistance|walkthrough|castle walk/i;
+function themePark(p){return THEME_PARK.test([p&&p.name,p&&p.title,p&&p.category,p&&p.type,p&&p.primaryType,((p&&p.types)||[]).join(' ')].join(' '));}
+function visitMinutes(p,gentle){if(themePark(p))return gentle?330:420;return Number(p&&p.duration)||60;}
+function localityFromAddress(address){
+ const parts=String(address||'').split(',').map(s=>s.trim()).filter(Boolean);
+ if(parts.length<2)return '';
+ let i=parts.length-1;
+ if(/^(usa|united states|uk|united kingdom|japan|china|france|spain|italy|canada|australia|中国)$/i.test(parts[i]))i--;
+ if(i<1)return '';
+ if(/^[A-Z]{2}(?:\s+\d{4,6}(?:-\d{4})?)?$/.test(parts[i])||/^\d{4,6}$/.test(parts[i]))i--;
+ if(i<1)return '';
+ const city=parts[i].replace(/\b\d{4,6}\b/g,'').trim();
+ return city.length>=2&&!/^\d/.test(city)?city:'';
+}
+function parkChild(p,parks){
+ if(!p||p.meals||themePark(p)||!parks||!parks.length)return false;
+ if(PARK_RIDE.test(String(p.name||p.title||'')))return true;
+ return parks.some(park=>Number.isFinite(+p.lat)&&Number.isFinite(+park.lat)&&placeKm(p,park)<=1.2);
+}
 function labelPlace(p,city){
  if(!p)return p;
  p.name=String(p.name||'').replace(/\s*\([^A-Za-z0-9]*\)\s*$/,'').trim();
@@ -67,7 +87,10 @@ function labelPlace(p,city){
  const latin=area.replace(/[\u3000-\u9fff\uac00-\ud7af\u3040-\u30ff]+/g,' ').replace(/\s+/g,' ').trim();
  if(latin&&/[A-Za-z]/.test(latin)&&latin!==area)area=latin;else if(WARDS[area])area=WARDS[area];
  const hood=nearestHood(city||area,p.lat,p.lng);if(hood)area=hood;
+ const local=localityFromAddress(p.address);
+ if(local&&(!area||normalize(area)===normalize(city||'')||normalize(area)===normalize(p.area||'')))area=local;
  p.area=area||city||p.area||'';
+ if(themePark(p))p.duration=visitMinutes(p);
  const n=p.name;
  if(/museum|museu/i.test(n)&&/cafe|restaurant/i.test(p.category||'')){p.category='Museum';p.type='museum';}
  if(/\b(plaça|plaza|square|piazza)\b/i.test(n)&&p.category==='Park'){p.category='Attraction';p.type='attraction';}
@@ -103,7 +126,8 @@ function create(options={}){
   const seen=new Set(),distance=p=>Math.hypot(p.lat-center.lat,(p.lng-center.lng)*Math.cos(center.lat*Math.PI/180));
   const rows=(data.elements||[]).filter(e=>e.tags&&e.tags.name).map(e=>{const t=e.tags,k=category(t),point=e.center||e,dining=['restaurant','cafe'].includes(k),well=!!wellnessKind(t);return {id:'osm-'+e.type+'-'+e.id,name:placeName(t),type:k,category:labels[k]||'Attraction',lat:+point.lat,lng:+point.lon,area:t['addr:suburb']||city,address:[t['addr:housenumber'],t['addr:street'],t['addr:city']].filter(Boolean).join(' '),...estimates(k),needsTicket:t.fee==='yes'||!!t.charge,price:'',intro:'',photo:'',generic:true,section:'popular',cuisine:t.cuisine?t.cuisine.replace(/[_;]/g,' '):k==='cafe'?'Coffee':'',...(dining?{meals:k==='cafe'?['breakfast','lunch','snack']:['lunch','dinner']}:{}),...(well?{wellness:true}:{}),openingHours:t.opening_hours||'',parsedHours:parseHours(t.opening_hours),hours:parseHours(t.opening_hours)||{},closed:[],closedDates:[],tags:[],wikipedia:t.wikipedia,wikidata:t.wikidata,mapUrl:'https://www.openstreetmap.org/'+e.type+'/'+e.id,notability:Number(!!t.wikipedia)+Number(!!t.wikidata),richness:e.n||Object.keys(t).length};}).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
   rows.sort((a,b)=>b.notability-a.notability||b.richness-a.richness||distance(a)-distance(b));
-  const unique=rows.filter(p=>{const n=normalize(p.name);if(seen.has(n))return false;seen.add(n);labelPlace(p,city);return true;});
+  const snap=matchSnapshot(city),anchor=snap&&snap.center?{lat:+snap.center.lat,lng:+snap.center.lng}:center;
+  const unique=rows.filter(p=>{const n=normalize(p.name);if(seen.has(n))return false;seen.add(n);labelPlace(p,city);return !anchor||!Number.isFinite(+p.lat)||placeKm(p,anchor)<=80;});
   const well=p=>!!p.wellness;return {generic:true,source:'osm',city,center,activities:unique.filter(p=>!p.meals&&!well(p)),restaurants:unique.filter(p=>p.meals),wellness:unique.filter(well)};
  }
  // Speed: Google first (3 s per request); OpenStreetMap starts only if Google fails or is still loading after 1.2 s, hard 4.5 s cap,
@@ -202,7 +226,8 @@ function google(city,hotel,key,opts={}){const center=hotelCenter(hotel);
      const near=inCity(ok,city);if(near.length>=6){const by=c=>keep(near.filter(x=>x.cat===c).map(x=>x.p));return googleCatalog([...by('sights'),...by('outdoors')],[...by('restaurants'),...by('cafes')],city,center,key);}}}
    // 2) Category searches in parallel. The first half that lands (sights+outdoors or food) can render while the rest loads.
    if(!spend(CATEGORIES.length))throw Error('daily cap');
-   const results={};const tasks=CATEGORIES.map(([cat,q])=>search(q+city,center,key).then(r=>{results[cat]=keep(r.places);},()=>{results[cat]=[];}).then(()=>{
+   const snap=matchSnapshot(city),bias=center||(snap&&snap.center?{lat:+snap.center.lat,lng:+snap.center.lng}:null);
+   const results={};const tasks=CATEGORIES.map(([cat,q])=>search(q+city,bias,key).then(r=>{results[cat]=keep(r.places);},()=>{results[cat]=[];}).then(()=>{
     if(opts.onPartial&&results.sights&&results.outdoors&&!(results.restaurants&&results.cafes)){try{opts.onPartial(Object.assign(googleCatalog([...results.sights,...results.outdoors],[],city,center,key),{partial:true}));}catch(e){}}}));
    await Promise.all(tasks);
    const sights=[...results.sights,...results.outdoors],food=[...results.restaurants,...results.cafes];
@@ -223,12 +248,18 @@ function google(city,hotel,key,opts={}){const center=hotelCenter(hotel);
   const DINING=/restaurant|cafe|coffee|bakery|bar|food|meal|diner|bistro/;const BREAKFAST=/breakfast|brunch|cafe|coffee|bakery/;
   const kind=t=>{const types=[t.primaryType||'',...(t.types||[])].join(' ');return /museum/.test(types)?'museum':/art_gallery/.test(types)?'gallery':/zoo/.test(types)?'zoo':/aquarium/.test(types)?'aquarium':/beach/.test(types)?'beach':/park|garden|hiking/.test(types)?'park':/observation|viewpoint|scenic/.test(types)?'viewpoint':/cafe|coffee|bakery/.test(types)?'cafe':DINING.test(types)?'restaurant':'attraction';};
   const seen=new Set();const rows=[...sights,...food].filter(p=>p&&p.id&&p.displayName&&p.location&&!seen.has(p.id)&&seen.add(p.id)).map((p,i)=>{const k=kind(p),dining=['restaurant','cafe'].includes(k),photo=p.photos&&p.photos[0],author=photo&&photo.authorAttributions&&photo.authorAttributions[0];
-   return {id:'g-'+p.id,placeId:p.id,name:p.displayName.text,type:k,category:labels[k]||'Attraction',lat:+p.location.latitude,lng:+p.location.longitude,area:city,address:p.formattedAddress||'',...estimates(k),needsTicket:false,price:'',intro:'',
+   return {id:'g-'+p.id,placeId:p.id,name:p.displayName.text,type:k,category:labels[k]||'Attraction',lat:+p.location.latitude,lng:+p.location.longitude,area:localityFromAddress(p.formattedAddress)||city,address:p.formattedAddress||'',types:p.types||[],primaryType:p.primaryType||'',...estimates(k),needsTicket:false,price:'',intro:'',
     photo:photo&&photo.name&&/^places\/[\w-]+\/photos\/[\w-]+$/.test(photo.name)?'gplace:'+photo.name:'',creditUrl:author&&author.uri||p.googleMapsUri||'',creditName:author&&author.displayName||'Google Maps',
     generic:true,section:'popular',source:'google',cuisine:dining?(k==='cafe'?'Coffee':''):'',...(dining?{meals:BREAKFAST.test([p.primaryType,...(p.types||[])].join(' '))?['breakfast','lunch','snack']:['lunch','dinner']}:{}),...googleRating(p),openingHours:p.regularOpeningHours&&Array.isArray(p.regularOpeningHours.weekdayDescriptions)?p.regularOpeningHours.weekdayDescriptions.map(String).join('; ').replace(/[\u202f\u2009]/g,' '):'',parsedHours:googleHours(p.regularOpeningHours),hours:{},closed:[],closedDates:[],tags:[],mapUrl:p.googleMapsUri||'',rank:i};}).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
-  const middle=center||(rows.length?{lat:rows.reduce((a,p)=>a+p.lat,0)/rows.length,lng:rows.reduce((a,p)=>a+p.lng,0)/rows.length}:null);
-  if(!rows.length)throw Error('No places');
-  return {generic:true,source:'google',city,center:middle,activities:rows.filter(p=>!p.meals),restaurants:rows.filter(p=>p.meals)};}
+  rows.forEach(p=>labelPlace(p,city));
+  const snap=matchSnapshot(city);
+  const named=rows.filter(p=>fold(p.address).includes(fold(String(city).split(',')[0])));
+  const pool=(named.length>=3?named:rows).map(p=>p.lat).sort((a,b)=>a-b),poolLng=(named.length>=3?named:rows).map(p=>p.lng).sort((a,b)=>a-b);
+  const anchor=center||(snap&&snap.center?{lat:+snap.center.lat,lng:+snap.center.lng}:null)||(pool.length?{lat:pool[Math.floor(pool.length/2)],lng:poolLng[Math.floor(poolLng.length/2)]}:null);
+  const kept=anchor?rows.filter(p=>placeKm(p,anchor)<=80):rows;
+  const middle=anchor||(kept.length?{lat:kept.reduce((a,p)=>a+p.lat,0)/kept.length,lng:kept.reduce((a,p)=>a+p.lng,0)/kept.length}:null);
+  if(!kept.length)throw Error('No places');
+  return {generic:true,source:'google',city,center:middle,activities:kept.filter(p=>!p.meals),restaurants:kept.filter(p=>p.meals)};}
  function enrich(place){return cached('photo:'+(place.wikipedia||place.wikidata||place.id),30*DAY,async()=>{
   let wiki=place.wikipedia;
   if(!wiki&&/^Q\d+$/.test(place.wikidata||'')){
@@ -248,5 +279,5 @@ function google(city,hotel,key,opts={}){const center=hotelCenter(hotel);
 const PHOTO_LIMIT=150;
 function photoAllowed(name){try{const ls=root.localStorage,day=new Date().toISOString().slice(0,10);let b=JSON.parse(ls.getItem('gonow:places-photos')||'null');if(!b||b.day!==day)b={day,seen:[]};if(b.seen.includes(name))return true;if(b.seen.length>=PHOTO_LIMIT)return false;b.seen.push(name);ls.setItem('gonow:places-photos',JSON.stringify(b));return true;}catch(e){return true;}}
 function photoSrc(v){v=String(v||'');const m=/^gplace:(places\/[\w-]+\/photos\/[\w-]+)$/.exec(v);if(!m)return /^gplace:/.test(v)?'':v;if(!photoAllowed(m[1]))return '';const cfg=root.GONOW_PLACES_CONFIG,key=String(cfg&&cfg.GOOGLE_PLACES_KEY||'').trim();return key?'https://places.googleapis.com/v1/'+m[1]+'/media?maxWidthPx=480&key='+encodeURIComponent(key):'';}
-window.GoNowPlaceSource={photoSrc,create,prune,parseHours,allows,estimates,durationLabel,cardLine,ratingLabel,placeholder,slug,normalize,labelPlace,CONTACT,matchSnapshot:function(city){const idx=root.GONOW_CITY_INDEX;if(!idx||idx.version!==1||!Array.isArray(idx.cities))return null;const q=normalize(city),s=slug(city);return idx.cities.find(c=>c.slug===s||normalize(c.name)===q||(c.aliases||[]).some(a=>normalize(a)===q||slug(a)===s))||null;}};
+window.GoNowPlaceSource={photoSrc,create,prune,parseHours,allows,estimates,durationLabel,cardLine,ratingLabel,placeholder,slug,normalize,labelPlace,localityFromAddress,themePark,visitMinutes,parkChild,CONTACT,matchSnapshot:function(city){const idx=root.GONOW_CITY_INDEX;if(!idx||idx.version!==1||!Array.isArray(idx.cities))return null;const q=normalize(city),s=slug(city);return idx.cities.find(c=>c.slug===s||normalize(c.name)===q||(c.aliases||[]).some(a=>normalize(a)===q||slug(a)===s))||null;}};
 })();

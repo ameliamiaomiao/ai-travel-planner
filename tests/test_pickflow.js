@@ -62,7 +62,7 @@ const app=fs.readFileSync('js/app.js','utf8'),db=fs.readFileSync('js/daybuilder.
 assert(app.includes('No, pick places now')&&app.includes('Choose activities and food next.')&&app.includes("btn('Pick places →', 'fork-no'"));
 assert(app.includes('!a.personal&&!(a.picks&&a.picks.initialized)'));
 assert(app.includes('daySubtitle(d,ringItems)')&&app.includes("function daySubtitle"));
-assert(app.includes('canSwap=!i.reservation&&PickScheduler.swap'));
+assert(!app.includes('unfit-notice')&&!app.includes('canSwap=!i.reservation&&PickScheduler.swap'));
 assert(!db.includes("${canLock ? lockChip : ''}"));
 console.log('PASS unique credited photos, count/duration copy, fork, pick themes, movement, single lock and unfit reasons/actions');
 // A booking on a conservative departure day needs a booking-specific explanation.
@@ -148,7 +148,7 @@ delete ctx.state.answers.pickBack;
 ctx.state.answers.personal=false;assert.equal(ctx.pickBackPage(),'fork');
 ctx.state.answers.personal=true;assert.equal(ctx.pickBackPage(),'musts');
 assert(app.includes("state.answers.pickBack=['fork'].concat(extra).includes(state.screen)?state.screen:pickBackPage()"));
-assert(app.includes("on('change-answers', function() {\n            go('dates');"));
+assert(app.includes("on('change-answers', function() {\n            state.editingAnswers=true;\n            go('dates');"));
 assert(app.includes('No matches · try another word'));
 console.log('PASS normalized search across all fields, fork/personalized Back and Draft answer editing');
 

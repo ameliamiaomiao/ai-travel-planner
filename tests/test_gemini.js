@@ -92,7 +92,7 @@ console.log('PASS free-tier limits: per-day 429 pauses until midnight Pacific, p
  const fc=AI.readWeather(reqs[0],{daily:{time:['2026-12-05'],weather_code:[61],temperature_2m_max:[80.4],temperature_2m_min:[70.2],precipitation_probability_max:[70]}});
  assert.equal(AI.weatherLine(fc['2026-12-05']),'80° / 70° · 70% rain');assert.equal(fc['2026-12-05'].icon,'rain');assert(AI.wet(fc['2026-12-05']));
  const ly=AI.readWeather(reqs[1],{daily:{time:['2025-12-06','2025-12-07'],weather_code:[1,3],temperature_2m_max:[81,79],temperature_2m_min:[71,69],precipitation_sum:[0,2.1]}});
- assert.equal(AI.weatherLine(ly['2026-12-06']),'Last year 81° / 71°');assert.equal(AI.weatherLine(ly['2026-12-07']),'Last year 79° / 69° · rainy');assert.equal(ly['2026-12-06'].icon,'sun');
+ assert.equal(AI.weatherLine(ly['2026-12-06']),'Typical for this date 81° / 71°');assert.equal(AI.weatherLine(ly['2026-12-07']),'Typical for this date 79° / 69° · rainy');assert.equal(ly['2026-12-06'].icon,'sun');
  let fetched=[];ctx.GONOW_WEATHER_FETCH=u=>{fetched.push(u);return Promise.resolve({ok:true,json:()=>Promise.resolve({daily:{time:['2026-11-25'],weather_code:[2],temperature_2m_max:[82],temperature_2m_min:[72],precipitation_probability_max:[10]}})});};
  const w1=await AI.weather(21.3,-157.8,['2026-11-25'],Date.parse('2026-11-20T12:00:00Z'));assert.equal(AI.weatherLine(w1['2026-11-25']),'82° / 72° · 10% rain');
  await AI.weather(21.3,-157.8,['2026-11-25'],Date.parse('2026-11-20T13:00:00Z'));assert.equal(fetched.length,1,'cached for 3 hours');

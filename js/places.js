@@ -10,7 +10,8 @@ var aliases={
     kl:['Kuala Lumpur (KUL)','KUL'],kul:['Kuala Lumpur (KUL)','KUL'],
     uk:['United Kingdom'],us:['United States'],usa:['United States'],
     hnl:['Honolulu (HNL)','HNL'],ord:['Chicago (ORD)','ORD'],lhr:['London (LHR)','LHR'],
-    nrt:['Tokyo (NRT)','NRT'],hnd:['Tokyo (HND)','HND'],pvg:['Shanghai (PVG)','PVG'],pek:['Beijing (PEK)','PEK']
+    nrt:['Tokyo (NRT)','NRT'],hnd:['Tokyo (HND)','HND'],pvg:['Shanghai (PVG)','PVG'],pek:['Beijing (PEK)','PEK'],
+    '北京':['Beijing'],'上海':['Shanghai']
 };
 function normalize(value){var name=String(value||'').trim(),alias=aliases[name.toLowerCase()];
     if(alias)return Object.assign({name:alias[0],matched:true},alias[1]?{code:alias[1]}:{});

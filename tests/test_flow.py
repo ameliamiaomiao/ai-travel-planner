@@ -20,8 +20,7 @@ async def flow(b, base):
   await pg.get_by_test_id('logo').click()
   card = pg.get_by_test_id('trip-card').first
   ok('returning card', await card.is_visible() and 'Oahu' in await card.inner_text() and '2026' in await card.inner_text())
-  await card.locator('[data-trip-more]').click()
-  ok('card actions', await card.get_by_test_id('edit-draft').is_visible() and await card.get_by_test_id('view-finished').is_enabled())
+  ok('card actions', await card.locator('[data-trip-more]').count()==0 and await card.get_by_test_id('edit-draft').count()==0 and await card.get_by_test_id('delete-trip').is_visible())
   await dashboard_action(pg, 'edit-draft')
   await pg.get_by_test_id('draft-screen').wait_for()
   tray = pg.get_by_test_id('activity-tray')

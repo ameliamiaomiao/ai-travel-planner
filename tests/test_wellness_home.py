@@ -81,7 +81,6 @@ async def checks(browser):
             await expect(pg.locator('.day-head > .wellness-rings figcaption')).to_have_count(0)
             await expect(pg.get_by_test_id('rank-badge')).to_have_count(0)
             await expect(pg.locator('.day-head > [data-testid=wellness-rings]')).to_be_visible()
-            await pg.get_by_test_id('view-map').click()
             await expect(pg.get_by_test_id('trip-map')).to_be_visible()
             await calm(pg, f'map {width}')
             await pg.evaluate('window.SpeechRecognition=undefined;window.webkitSpeechRecognition=undefined;__gonow.go("home")')

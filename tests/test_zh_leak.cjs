@@ -144,6 +144,10 @@ function startServer() {
     await sleep(200);
     await click('[data-testid=q-continue]');
     await waitFor(`!!document.querySelector('input[name=who]')`, 'who');
+    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
+      const care = await evalJs(`(()=>{const c=document.querySelector('[data-testid=care-card]'); return c?{open:c.open, title:c.querySelector('strong').textContent}:null;})()`);
+      if (!care || care.open || care.title !== '需要额外照顾吗？（可选）') throw new Error('who care card: ' + JSON.stringify(care));
+    }
     await grab(width, 'q-who');
     await evalJs(`document.querySelector('input[name=who][value=couple]').click()`);
     await sleep(250);
@@ -154,6 +158,7 @@ function startServer() {
     await evalJs(`document.querySelectorAll('[data-age]').forEach(el=>{el.value='30'; el.dispatchEvent(new Event('input',{bubbles:true}));});`);
     await click('[data-testid=q-continue]');
     await waitFor(`!!document.querySelector('input[name=styles]')`, 'style');
+    if (await evalJs(`document.documentElement.lang`) === 'zh-Hans' && await evalJs(`!!document.querySelector('[data-testid=care-card]')`)) throw new Error('care card should not be on the style step');
     await grab(width, 'q-style');
     await evalJs(`document.querySelector('input[name=styles][value=scenic]').click()`);
     await click('[data-testid=q-continue]');
@@ -165,6 +170,7 @@ function startServer() {
       await grab(width, 'q-food');
       await click('[data-testid=q-continue]');
       await waitFor(`!!document.querySelector('[data-testid=pace-summary]')`, 'pace');
+      if (await evalJs(`document.documentElement.lang`) === 'zh-Hans' && await evalJs(`!!document.querySelector('[data-testid=care-card]')`)) throw new Error('care card should not be on the pace step');
       await grab(width, 'q-pace');
       await click('[data-testid=q-continue]');
       await waitFor(`!!document.querySelector('[data-testid=mustdos]')`, 'musts');
@@ -186,7 +192,19 @@ function startServer() {
     await evalJs(`document.getElementById('pick-close') && document.getElementById('pick-close').click()`);
     await click('[data-testid=pick-next]');
     await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'generated plan');
+    if (await evalJs(`!!document.querySelector('[data-testid=unfit-notice]')`)) throw new Error('overflow panel should not render');
     await grab(width, 'generated-plan');
+    if (await evalJs(`!!document.querySelector('[data-testid=change-answers]')`)) {
+      await click('[data-testid=change-answers]');
+      await waitFor(`!!document.querySelector('[data-testid=edit-steps]')`, 'edit steps');
+      if (await evalJs(`document.documentElement.lang`) === 'zh-Hans') {
+        const edit = await evalJs(`(()=>({tabs:[...document.querySelectorAll('[data-edit-step]')].map(b=>b.textContent.trim()), save:(document.querySelector('[data-testid=q-save-trip]')||{}).textContent||''}))()`);
+        if (!edit.tabs.includes('日期') || !edit.tabs.includes('同行人') || edit.save !== '保存并更新行程') throw new Error('edit mode copy: ' + JSON.stringify(edit));
+      }
+      await grab(width, 'edit-answers');
+      await click('[data-testid=q-save-trip]');
+      await waitFor(`!!document.querySelector('[data-testid=db-more]')`, 'plan after edit save');
+    }
   }
   for (const width of [320, 390, 1280]) {
     await boot(width);
@@ -314,6 +332,27 @@ function startServer() {
       }
       await pageScan('profile', `window.__gonow && window.__gonow.go('profile')`);
       await pageScan('community', `window.__gonow && window.__gonow.go('community')`);
+      if (lang === 'zh-Hans') {
+        const langAttr = await evalJs('document.documentElement.lang');
+        if (langAttr !== 'zh-Hans') throw new Error('html lang is ' + langAttr);
+        for (const tab of ['trip', 'checkin', 'all']) {
+          await click('[data-testid=community-tab-' + (tab === 'all' ? 'foryou' : tab) + ']');
+          await sleep(200);
+          await grab(width, lang + '-community-' + tab);
+        }
+        await evalJs(`document.querySelector('[data-testid=community-card]') && document.querySelector('[data-testid=community-card]').click()`);
+        await waitFor(`!!document.querySelector('[data-testid=community-details]')`, 'community detail');
+        await grab(width, lang + '-community-detail');
+        await evalJs(`var d=document.querySelector('[data-testid=community-details]'); if(d&&d.open)d.close();`);
+        const dup = [1,2,3,4].map(n => ({id:'hw-'+n, destination:'Hawaii', title:'Hawaii', start:'2026-12-20', end:'2026-12-24', answers:{destination:'Hawaii', who:'couple', budget:2000, mode:'trip'}, plan:{id:'hawaii-'+n, title:'Hawaii', days:[{date:'2026-12-20', items:[]}]}}));
+        await evalJs('localStorage.setItem("gonow:trips", ' + JSON.stringify(JSON.stringify(dup)) + ')');
+        await send('Page.navigate', {url: base + '?lang=zh-Hans&fast=1#home'});
+        await waitFor(`!!document.querySelector('[data-testid=dashboard]')`, 'duplicate hawaii');
+        const titles = await evalJs(`[...document.querySelectorAll('.trip-title')].map(n=>n.textContent.trim())`);
+        if (!titles.includes('夏威夷') || !titles.includes('夏威夷 · 2') || !titles.includes('夏威夷 · 3') || !titles.includes('夏威夷 · 4')) throw new Error('duplicate Hawaii titles: ' + titles.join(' | '));
+        if (titles.some(title => /Hawaii/.test(title))) throw new Error('Hawaii stayed English: ' + titles.join(' | '));
+        await grab(width, lang + '-dash-dup');
+      }
       await pageScan('signin', `window.GoNowAccounts && window.GoNowAccounts.signin()`);
       await evalJs(`var d=document.querySelector('[data-testid=sign-in-sheet]'); if(d&&d.open)d.close();`);
       if (lang === 'zh-Hans') {
@@ -330,9 +369,10 @@ function startServer() {
         await grab(width, 'activities');
         await evalJs(`(()=>{var b=document.querySelector('[data-testid=db-remove]'); if(b) b.click();})()`);
         await sleep(200);
+        if (await evalJs(`!!document.querySelector('[data-testid=needs-time]')`)) throw new Error('unscheduled box should not render');
         await click('[data-testid=tray-toggle]');
         await sleep(200);
-        const scheduled = await evalJs(`(()=>{var b=document.querySelector('[data-testid=schedule-item]'); if(!b) return false; b.click(); return true;})()`);
+        const scheduled = await evalJs(`(()=>{window.DayBuilder.addToDay(window.DayBuilder.selectedDate(),{title:'扫描停留',schedule:true}); return !!document.querySelector('[data-testid=schedule-dialog]');})()`);
         if (!scheduled) throw new Error('schedule editor did not open');
         if (scheduled) {
           await waitFor(`!!document.querySelector('[data-testid=schedule-dialog]')`, 'schedule dialog');

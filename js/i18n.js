@@ -177,6 +177,7 @@
     [/^(\d+) people · with (.+)$/, '$1 人 · 和 $2 一起'],
     [/^More options for (.+)$/, function (_, name) { return phrase(name) + ' 的更多操作'; }],
     [/^Delete your (.+) trip\?$/, '删除「$1」这趟行程？'],
+    [/^Delete (?!booking$)(.+)$/, function (_, name) { return '删除 ' + phrase(name); }],
     [/^Waiting for (.+) to check out$/, '等 $1 结账'],
     [/^(\d+) change waiting to sync$/, '还有 $1 处修改等待同步'],
     [/^(\d+) changes waiting to sync$/, '还有 $1 处修改等待同步'],
@@ -221,7 +222,10 @@
     [/^English$/, '英文'],
     [/^Undo$/, '撤销'],
     [/^↶ Undo$/, '↶ 撤销'],
-    [/^Change undone$/, '已撤销这次修改']
+    [/^Change undone$/, '已撤销这次修改'],
+    [/^Booked (.+) · outside your dates$/, '已预订 $1 · 不在行程日期内'],
+    [/^Booked (.+) · on your travel day$/, '已预订 $1 · 在出行当天'],
+    [/^Booked (.+) · time conflict$/, '已预订 $1 · 时间冲突']
   ];
   function phrase(text) {
     if (text == null) return text;
@@ -351,12 +355,13 @@
   function boot() {
     var fromUrl = '';
     try { fromUrl = canonLang(new URLSearchParams(location.search).get('lang') || ''); } catch (e) {}
-    if (fromUrl) { lang = fromUrl; urlLocked = true; return; }
+    if (fromUrl) { lang = fromUrl; urlLocked = true; if (typeof document !== 'undefined') document.documentElement.lang = lang; return; }
     var saved = '';
     try { saved = localStorage.getItem('gonow:lang') || ''; } catch (e) {}
-    if (saved === 'zh-Hans' || saved === 'en') { lang = saved; explicit = true; return; }
+    if (saved === 'zh-Hans' || saved === 'en') { lang = saved; explicit = true; if (typeof document !== 'undefined') document.documentElement.lang = lang; return; }
     var nav = (typeof navigator !== 'undefined' && navigator.languages) || [];
     lang = negotiate(nav);
+    if (typeof document !== 'undefined') document.documentElement.lang = lang;
   }
   function add(tag, pack) { locales[tag] = pack || {meta: {}, messages: {}}; }
   function addContent(tag, id, pack) {

@@ -28,8 +28,7 @@ async def checks(browser):
             await expect(pg.get_by_test_id('trip-status')).to_have_text('Draft')
             await expect(pg.get_by_test_id('card-trip-prep')).to_have_count(0)
             # Resume the existing draft editor and retain its Generate path.
-            await pg.get_by_test_id('trip-card').locator('[data-trip-more]').click()
-            await pg.get_by_test_id('edit-draft').click()
+            await pg.get_by_test_id('trip-card').locator('[data-open-trip]').click()
             await pg.get_by_test_id('generate-plan').click()
             await expect(pg.get_by_test_id('trip-prep-button')).to_be_visible()
             await pg.locator('.logo').click()

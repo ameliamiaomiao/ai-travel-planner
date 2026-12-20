@@ -26,6 +26,10 @@ for(const generic of [false,true]){
  assert(p.days[0].items.filter(i=>!['flight','travel'].includes(i.kind)).every(i=>F.parse(i.time)>=1125));
  assert(p.days.at(-1).items.every(i=>['flight','travel'].includes(i.kind)),'early return leaves only airport and flight');
  assert(p.days[0].items.some(i=>i.flightDirection==='arrival'));assert(p.days.at(-1).items.some(i=>i.flightDirection==='return'));
+ const blank=c.PickScheduler.schedule({...a},catalog);
+ assert(!blank.days[0].items.some(i=>i.flightDirection==='arrival'||i.id==='arrival-flight'),'no arrival card until a flight is added');
+ assert(!blank.days.at(-1).items.some(i=>i.flightDirection==='return'||i.id==='return-flight'),'no departure card until a flight is added');
+ assert(blank.days[0].items.filter(i=>i.start!=null&&!['stay','flight','travel'].includes(i.kind)).every(i=>i.start>=840),'day 1 still starts in the afternoon when arrival is unknown');
 }
 const legacy=c.Engine.buildTemplatePlan({...a,arrivalTime:'17:30',returnTime:'08:00'},c.Engine.matchDestination('Oahu'));
 assert(legacy.days[0].items.filter(i=>i.kind!=='flight').every(i=>F.parse(i.time)>=1125));assert(legacy.days.at(-1).items.every(i=>['flight','travel'].includes(i.kind)));
